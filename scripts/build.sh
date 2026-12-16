@@ -34,9 +34,15 @@ SOURCE_DATE_EPOCH="$(git -C "$work/mesa" log -1 --format=%ct)"
 export SOURCE_DATE_EPOCH
 
 if [ "$VARIANT" != baseline ]; then
-    for patch in "$root/patches/$VARIANT"/*.patch; do
-        git -C "$work/mesa" apply --verbose "$patch"
-        sha256sum "$patch" | sed "s|$root/||" >> "$out/logs/patches.txt"
+    patch_sets="$VARIANT"
+    if [ "$VARIANT" = fixed ]; then
+        patch_sets="$FIXED_PATCH_SETS"
+    fi
+    for patch_set in $patch_sets; do
+        for patch in "$root/patches/$patch_set"/*.patch; do
+            git -C "$work/mesa" apply --verbose "$patch"
+            sha256sum "$patch" | sed "s|$root/||" >> "$out/logs/patches.txt"
+        done
     done
 fi
 
