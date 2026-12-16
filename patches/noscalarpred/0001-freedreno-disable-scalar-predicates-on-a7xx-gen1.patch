@@ -1,0 +1,18 @@
+freedreno: Disable scalar predicates on a7xx gen1
+
+Test only.
+
+Generated-by: LLM
+---
+diff --git a/src/freedreno/common/freedreno_devices.py b/src/freedreno/common/freedreno_devices.py
+index 56f3bf5830b..81f78c57a41 100644
+--- a/src/freedreno/common/freedreno_devices.py
++++ b/src/freedreno/common/freedreno_devices.py
+@@ -861,6 +861,7 @@ a7xx_base = GPUProps(
+ 
+ a7xx_gen1 = GPUProps(
+         supports_uav_ubwc = True,
++        has_scalar_predicates = False,
+         relaxed_fs_double_threadsize = True,
+         # Measured on a725.
+         max_desc_prefetches_fs = 4,
