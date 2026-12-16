@@ -1,0 +1,100 @@
+tu/kgsl: Split submits with many IBs
+
+KGSL fails a GPU command with more than KGSL_MAX_NUMIBS (2000) IBs with
+EINVAL, which turned a vkQueueSubmit of many command buffers into a lost
+device.  Send them as several in-order submits on the same context.
+
+The group size is below the kernel limit so that each group also fits in
+the 32 KiB ringbuffer.
+
+Generated-by: LLM
+---
+--- a/src/freedreno/vulkan/tu_knl_kgsl.cc
++++ b/src/freedreno/vulkan/tu_knl_kgsl.cc
+@@ -1495,6 +1495,11 @@
+    }
+ }
+ 
++/* KGSL rejects over 2000 IBs, and each one takes space in its 32 KiB ringbuffer.
++ * A split can fall inside a suspended render pass.
++ */
++#define KGSL_IBS_PER_SUBMIT 512u
++
+ static VkResult
+ kgsl_queue_submit(struct tu_queue *queue, void *_submit,
+                   struct vk_sync_wait *waits, uint32_t wait_count,
+@@ -1662,37 +1667,47 @@
+    uint64_t gpu_offset = 0;
+ 
+    if (submit->bind_cmds.size == 0) {
+-      struct kgsl_gpu_command req = {
+-         .flags = KGSL_CMDBATCH_SUBMIT_IB_LIST,
+-         .cmdlist = reinterpret_cast<uintptr_t>(submit->commands.data),
+-         .cmdsize = sizeof(struct kgsl_command_object),
+-         .numcmds = util_dynarray_num_elements(&submit->commands,
+-                                               struct kgsl_command_object),
+-         .synclist = reinterpret_cast<uintptr_t>(&sync),
+-         .syncsize = sizeof(sync),
+-         .numsyncs = has_sync != 0 ? 1 : 0,
+-         .context_id = queue->msm_queue_id,
+-      };
++      struct kgsl_command_object *cmds =
++         static_cast<struct kgsl_command_object *>(submit->commands.data);
++      const uint32_t cmd_count =
++         util_dynarray_num_elements(&submit->commands,
++                                    struct kgsl_command_object);
++
++      /* One context runs its submits in order, so only the first one waits. */
++      for (uint32_t first = 0; first < cmd_count; first += KGSL_IBS_PER_SUBMIT) {
++         const bool last = cmd_count - first <= KGSL_IBS_PER_SUBMIT;
++         struct kgsl_gpu_command req = {
++            .flags = KGSL_CMDBATCH_SUBMIT_IB_LIST,
++            .cmdlist = reinterpret_cast<uintptr_t>(cmds + first),
++            .cmdsize = sizeof(struct kgsl_command_object),
++            .numcmds = MIN2(cmd_count - first, KGSL_IBS_PER_SUBMIT),
++            .synclist = reinterpret_cast<uintptr_t>(&sync),
++            .syncsize = sizeof(sync),
++            .numsyncs = has_sync && first == 0 ? 1u : 0u,
++            .context_id = queue->msm_queue_id,
++         };
+ 
+-      if (profiling_buffer) {
+-         req.flags |= KGSL_CMDBATCH_PROFILING;
+-         req.objlist = reinterpret_cast<uintptr_t>(&profile_obj);
+-         req.objsize = sizeof(profile_obj);
+-         req.numobjs = 1;
+-      }
++         if (profiling_buffer && last) {
++            req.flags |= KGSL_CMDBATCH_PROFILING;
++            req.objlist = reinterpret_cast<uintptr_t>(&profile_obj);
++            req.objsize = sizeof(profile_obj);
++            req.numobjs = 1;
++         }
+ 
+-      ret = safe_ioctl(queue->device->physical_device->local_fd,
+-                       IOCTL_KGSL_GPU_COMMAND, &req);
++         ret = safe_ioctl(queue->device->physical_device->local_fd,
++                          IOCTL_KGSL_GPU_COMMAND, &req);
+ 
+-      const int error = errno;
+-      /* EPROTO - Device faulted since the last check. */
+-      profiling_submitted = profiling_buffer && (ret == 0 || error == EPROTO);
+-      if (ret) {
+-         kgsl_syncobj_destroy(&wait_sync);
+-         result = vk_device_set_lost(&queue->device->vk, "submit failed: %s\n", strerror(error));
+-         goto fail_submit;
++         const int error = errno;
++         /* EPROTO - Device faulted since the last check. */
++         profiling_submitted =
++            profiling_buffer && last && (ret == 0 || error == EPROTO);
++         if (ret) {
++            kgsl_syncobj_destroy(&wait_sync);
++            result = vk_device_set_lost(&queue->device->vk, "submit failed: %s\n", strerror(error));
++            goto fail_submit;
++         }
++         timestamp = req.timestamp;
+       }
+-      timestamp = req.timestamp;
+    } else {
+       /* kgsl doesn't support multiple bind commands at once */
+       uint32_t i = 0;
