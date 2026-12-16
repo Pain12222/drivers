@@ -1,0 +1,58 @@
+tu: Copy rows one at a time when the pitch does not fit
+
+The 2D engine's buffer pitch fields are too narrow for strides of 2 MiB
+(source) or 4 MiB (destination) and above, so the pitch was truncated and
+every row after the first used the wrong address.
+
+Generated-by: LLM
+---
+--- a/src/freedreno/vulkan/tu_clear_blit.cc
++++ b/src/freedreno/vulkan/tu_clear_blit.cc
+@@ -2936,6 +2936,10 @@
+    uint32_t pitch = src_width * block_size;
+    uint32_t layer_size = src_height * pitch;
+ 
++   /* The source pitch register holds 21 bits, so wider rows are copied one at a time. */
++   const bool wide_pitch = pitch >= (1u << 21);
++   const uint32_t row_pitch = wide_pitch ? align(extent.width * block_size + 64, 64) : pitch;
++
+    /* only the 2d path can rotate, a6xx still needs the per-row loop for unaligned buffers */
+    const enum a6xx_rotation copy_rot = tu_copy_transform_rotation(info->pNext);
+    const VkOffset2D rot_origin = tu_rotated_region_origin(copy_rot, offset, extent);
+@@ -2961,7 +2965,7 @@
+ 
+       uint64_t src_va = vk_buffer_address(&src_buffer->vk, info->bufferOffset) + layer_size * i;
+       bool unaligned = (src_va & 63) || (pitch & 63);
+-      if (!has_unaligned && unaligned) {
++      if ((!has_unaligned && unaligned) || wide_pitch) {
+          for (uint32_t y = 0; y < extent.height; y++) {
+             uint32_t x = (src_va & 63) / block_size;
+             uint32_t excess_width = 0;
+@@ -2974,7 +2978,7 @@
+             }
+             uint32_t clamped_width = extent.width - excess_width;
+ 
+-            ops->src_buffer(cmd, cs, src_format, src_va & ~63, pitch,
++            ops->src_buffer(cmd, cs, src_format, src_va & ~63, row_pitch,
+                             x + clamped_width, 1, dst_format);
+             buffer_row_coords<CHIP>(ops, cmd, cs, true, copy_rot, offset, extent, y, x, 0, clamped_width);
+             ops->run(cmd, cs);
+@@ -2984,7 +2988,7 @@
+                   (src_va + clamped_width * block_size);
+                assert((src_va_overflow & 63) == 0);
+                ops->src_buffer(cmd, cs, src_format, src_va_overflow & ~63,
+-                               pitch, excess_width, 1, dst_format);
++                               row_pitch, excess_width, 1, dst_format);
+                buffer_row_coords<CHIP>(ops, cmd, cs, true, copy_rot, offset, extent, y, 0, clamped_width,
+                                        excess_width);
+                ops->run(cmd, cs);
+@@ -3197,7 +3201,8 @@
+       ops->src(cmd, cs, &src, i, VK_FILTER_NEAREST, dst_format);
+ 
+       uint64_t dst_va = vk_buffer_address(&dst_buffer->vk, info->bufferOffset) + layer_size * i;
+-      if ((dst_va & 63) || (pitch & 63)) {
++      /* The destination pitch register stops short of 4 MiB. */
++      if ((dst_va & 63) || (pitch & 63) || pitch >= (1u << 22)) {
+          for (uint32_t y = 0; y < extent.height; y++) {
+             uint32_t x = (dst_va & 63) / block_size;
+             uint32_t excess_width = 0;
