@@ -1,0 +1,43 @@
+ir3: Allow wave128 for more fragment shaders on a7xx gen1
+
+The quarter-regfile limit for non-fp16 shaders was tuned on X1-85.  On a725
+the two blur passes of the Vulkan-Samples HDR scene use 13 full registers,
+one more than the limit allows, and run with 64 fibers.
+
+Generated-by: LLM
+---
+--- a/src/freedreno/common/freedreno_dev_info.h
++++ b/src/freedreno/common/freedreno_dev_info.h
+@@ -233,6 +233,9 @@
+       uint32_t vs_max_inputs_count;
+ 
+       bool supports_double_threadsize;
++
++      /* Lets fp32 fragment shaders double the threadsize at up to half the regfile. */
++      bool relaxed_fs_double_threadsize;
+ 
+       /* Dual-wave dispatch replaces THREAD128 (supports_double_threadsize)
+        * on newer devices.
+--- a/src/freedreno/common/freedreno_devices.py
++++ b/src/freedreno/common/freedreno_devices.py
+@@ -855,6 +855,7 @@
+ 
+ a7xx_gen1 = GPUProps(
+         supports_uav_ubwc = True,
++        relaxed_fs_double_threadsize = True,
+         enable_tp_ubwc_flag_hint = True,
+         reading_shading_rate_requires_smask_quirk = True,
+         QCTDD08407086 = True,
+--- a/src/freedreno/ir3/ir3.c
++++ b/src/freedreno/ir3/ir3.c
+@@ -234,7 +234,9 @@
+          /* Check that doubling the threadsize wouldn't exceed the regfile size */
+          return regs_count * 2 <= compiler->reg_size_vec4;
+       } else {
+-         return regs_count * 2 <= compiler->reg_size_vec4 / 4;
++         const bool relaxed = v->type == MESA_SHADER_FRAGMENT &&
++                              compiler->info->props.relaxed_fs_double_threadsize;
++         return regs_count * 2 <= compiler->reg_size_vec4 / (relaxed ? 2 : 4);
+       }
+    }
+ 
