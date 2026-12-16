@@ -20,10 +20,10 @@ Part-of: <https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/46598>
 Adjusted by hand to apply to 26.3.2.
 ---
 diff --git a/src/freedreno/ir3/ir3_sched.c b/src/freedreno/ir3/ir3_sched.c
-index b4171cac55257b1d15438a83197e995d66bed6ea..ebab306e49b520b309c382e4d7a69d0b5e7b81b2 100644
+index 3f7bb6fb5edfefaa7f30a0955d9c580f29a71ef8..35fdff11646933f248b4171daa68b65471065723 100644
 --- a/src/freedreno/ir3/ir3_sched.c
 +++ b/src/freedreno/ir3/ir3_sched.c
-@@ -90,6 +90,8 @@ struct ir3_sched_ctx {
+@@ -88,6 +88,8 @@ struct ir3_sched_ctx {
     int remaining_kills;
     int remaining_tex;
  
@@ -32,7 +32,7 @@ index b4171cac55257b1d15438a83197e995d66bed6ea..ebab306e49b520b309c382e4d7a69d0b
     bool error;
  
     unsigned ip;
-@@ -153,6 +155,8 @@ struct ir3_sched_node {
+@@ -151,6 +153,8 @@ struct ir3_sched_node {
      * register pressure (or at least are neutral)
      */
     bool output;
@@ -41,7 +41,7 @@ index b4171cac55257b1d15438a83197e995d66bed6ea..ebab306e49b520b309c382e4d7a69d0b
  };
  
  #define foreach_sched_node(__n, __list)                                        \
-@@ -402,10 +406,6 @@ schedule(struct ir3_sched_ctx *ctx, struct ir3_instruction *instr)
+@@ -382,10 +386,6 @@ schedule(struct ir3_sched_ctx *ctx, struct ir3_instruction *instr)
  }
  
  struct ir3_sched_notes {
@@ -52,7 +52,7 @@ index b4171cac55257b1d15438a83197e995d66bed6ea..ebab306e49b520b309c382e4d7a69d0b
     /* there is at least one instruction that could be scheduled,
      * except for conflicting address register usage:
      */
-@@ -544,46 +544,6 @@ check_instr(struct ir3_sched_ctx *ctx, struct ir3_sched_notes *notes,
+@@ -510,46 +510,6 @@ check_instr(struct ir3_sched_ctx *ctx, struct ir3_sched_notes *notes,
        return false;
     }
  
@@ -99,7 +99,7 @@ index b4171cac55257b1d15438a83197e995d66bed6ea..ebab306e49b520b309c382e4d7a69d0b
     return true;
  }
  
-@@ -1178,6 +1138,72 @@ sched_dag_validate_cb(const struct dag_node *node, void *data)
+@@ -1139,6 +1099,72 @@ sched_dag_validate_cb(const struct dag_node *node, void *data)
  }
  #endif
  
@@ -172,7 +172,7 @@ index b4171cac55257b1d15438a83197e995d66bed6ea..ebab306e49b520b309c382e4d7a69d0b
  static void
  sched_dag_init(struct ir3_sched_ctx *ctx)
  {
-@@ -1193,6 +1219,8 @@ sched_dag_init(struct ir3_sched_ctx *ctx)
+@@ -1154,6 +1180,8 @@ sched_dag_init(struct ir3_sched_ctx *ctx)
     foreach_instr (instr, &ctx->unscheduled_list)
        sched_node_add_deps(ctx, instr);
  
