@@ -1,0 +1,85 @@
+From 45abb7cedbf49129718ae91b31dd30dfb087ba78
+From: Mike Blumenkrantz <michael.blumenkrantz@gmail.com>
+Subject: [PATCH] util: add util_set_current_thread_full_affinity
+
+factor the full-mask affinity reset out of u_queue so other thread
+creators can drop an inherited pinned affinity too
+
+Generated-by: LLM
+Part-of: <https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/45386>
+
+---
+diff --git a/src/util/u_queue.c b/src/util/u_queue.c
+index 90a62a9e850387204ad4877f90cfe5d73a6aec49..921f4a1711129a706f9aec1aa5f4c409e578ecbd 100644
+--- a/src/util/u_queue.c
++++ b/src/util/u_queue.c
+@@ -28,7 +28,6 @@
+ 
+ #include "c11/threads.h"
+ #include "perf/u_perfetto.h"
+-#include "util/u_cpu_detect.h"
+ #include "util/os_time.h"
+ #include "util/u_string.h"
+ #include "util/u_thread.h"
+@@ -243,17 +242,9 @@ util_queue_thread_func(void *input)
+ 
+    free(input);
+ 
+-   if (queue->flags & UTIL_QUEUE_INIT_SET_FULL_THREAD_AFFINITY) {
+-      /* Don't inherit the thread affinity from the parent thread.
+-       * Set the full mask.
+-       */
+-      uint32_t mask[UTIL_MAX_CPUS / 32];
+-
+-      memset(mask, 0xff, sizeof(mask));
+-
+-      util_set_current_thread_affinity(mask, NULL,
+-                                       util_get_cpu_caps()->num_cpu_mask_bits);
+-   }
++   /* Don't inherit the thread affinity from the parent thread. */
++   if (queue->flags & UTIL_QUEUE_INIT_SET_FULL_THREAD_AFFINITY)
++      util_set_current_thread_full_affinity();
+ 
+ #if defined(__linux__)
+    if (queue->flags & UTIL_QUEUE_INIT_USE_MINIMUM_PRIORITY) {
+diff --git a/src/util/u_thread.c b/src/util/u_thread.c
+index d1cf0858c618d5cbbf9e507bbfbf58372c3bfa84..ccac55fe36c780dd6621f8f9a577d14cb636d202 100644
+--- a/src/util/u_thread.c
++++ b/src/util/u_thread.c
+@@ -6,6 +6,7 @@
+  */
+ 
+ #include "util/u_thread.h"
++#include "util/u_cpu_detect.h"
+ #include "util/perf/u_perfetto.h"
+ 
+ #include "macros.h"
+@@ -256,3 +257,14 @@ bool util_barrier_wait(util_barrier *barrier)
+ }
+ 
+ #endif
++
++/* threads inherit their creator's affinity, which may be pinned to one CPU */
++void
++util_set_current_thread_full_affinity(void)
++{
++   util_affinity_mask mask;
++
++   memset(mask, 0xff, sizeof(mask));
++
++   util_set_current_thread_affinity(mask, NULL, util_get_cpu_caps()->num_cpu_mask_bits);
++}
+diff --git a/src/util/u_thread.h b/src/util/u_thread.h
+index 57ebdc51ba1a9f9a8decd7b5aae34c786e2b099e..dcf32a9cf00d61185fcb9a5ba18c9730ae397bd8 100644
+--- a/src/util/u_thread.h
++++ b/src/util/u_thread.h
+@@ -92,6 +92,9 @@ util_set_current_thread_affinity(const uint32_t *mask,
+                                    num_mask_bits);
+ }
+ 
++void
++util_set_current_thread_full_affinity(void);
++
+ /*
+  * Thread statistics.
+  */

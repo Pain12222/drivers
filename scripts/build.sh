@@ -96,7 +96,7 @@ meson setup "$work/build" "$work/mesa" \
     -Dvulkan-drivers=freedreno \
     -Dfreedreno-kmds=kgsl
 
-meson compile -C "$work/build"
+meson compile -C "$work/build" --ninja-args=-k0
 
 built="$work/build/src/freedreno/vulkan/libvulkan_freedreno.so"
 cp "$built" "$out/symbols/libvulkan_freedreno.so"
