@@ -1,0 +1,23 @@
+From 905c83903d34f69d2eea8db4c4ec6d24d8823c31
+From: Georg Lehmann <dadschoorse@gmail.com>
+Subject: [PATCH] ir3: only fuse imad24 if the imul24 is only used by iadd
+
+Should give better results because when there are other uses,
+the imul24 won't be deleted anyway.
+
+Part-of: <https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/46978>
+
+---
+diff --git a/src/freedreno/ir3/ir3_nir_imul.py b/src/freedreno/ir3/ir3_nir_imul.py
+index e62351309914684568203b5e20c38e4b16292d9b..7294153534e7aa4374767d10800224c2e8edf681 100644
+--- a/src/freedreno/ir3/ir3_nir_imul.py
++++ b/src/freedreno/ir3/ir3_nir_imul.py
+@@ -12,7 +12,7 @@ imul_lowering = [
+         # with constant folding the (imul24, a, b).  Since this pass is
+         # run late, and this is kinda imul related, this seems like a
+         # good place for it:
+-        (('iadd', ('imul24', 'a', 'b'), 'c'), ('imad24_ir3', 'a', 'b', 'c')),
++        (('iadd', ('imul24(is_only_used_by_iadd)', 'a', 'b'), 'c'), ('imad24_ir3', 'a', 'b', 'c')),
+ ]
+ 
+ 

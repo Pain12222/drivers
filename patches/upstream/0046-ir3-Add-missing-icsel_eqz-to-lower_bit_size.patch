@@ -1,0 +1,40 @@
+From d1ceff6dccc9fc39b5e6cba7b7fa00e99de84fca
+From: Emma Anholt <anholt@igalia.com>
+Subject: [PATCH] ir3: Add missing icsel_eqz to lower_bit_size.
+
+And leave some comments for next time.
+
+Part-of: <https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/47276>
+
+---
+diff --git a/src/freedreno/ir3/ir3_nir.c b/src/freedreno/ir3/ir3_nir.c
+index 143f62fee6c10e65a7ddef8dc10537bc0e171fdd..d9f037e2238c43b18c2924ff99db5fd4ed1b3770 100644
+--- a/src/freedreno/ir3/ir3_nir.c
++++ b/src/freedreno/ir3/ir3_nir.c
+@@ -234,6 +234,10 @@ ir3_nir_should_vectorize_mem(unsigned align_mul, unsigned align_offset,
+    return true;
+ }
+ 
++/* 8-bit values in ir3 are treated as half-regs containing (undef, low 8 bits).
++ * So, we lower any operations whose results would be affected by the high 8
++ * bits (or ops with a bit count arg, which should be masked to & 7 not & 15).
++ */
+ static unsigned
+ ir3_lower_bit_size(const nir_instr *instr, UNUSED void *data)
+ {
+@@ -271,6 +275,7 @@ ir3_lower_bit_size(const nir_instr *instr, UNUSED void *data)
+       case nir_op_ushr:
+          return alu->def.bit_size == 8 ? 16 : 0;
+       case nir_op_bitfield_reverse:
++         /* BFREV.B always operates in 32 bits, even with half-reg src and dst */
+          return alu->def.bit_size < 32 ? 32 : 0;
+       case nir_op_ieq:
+       case nir_op_ige:
+@@ -278,6 +283,7 @@ ir3_lower_bit_size(const nir_instr *instr, UNUSED void *data)
+       case nir_op_ine:
+       case nir_op_uge:
+       case nir_op_ult:
++      case nir_op_icsel_eqz:
+       case nir_op_bit_count:
+       case nir_op_bitz:
+       case nir_op_bitnz:

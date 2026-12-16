@@ -1,0 +1,33 @@
+ir3: Limit the relaxed double threadsize to a third of the regfile
+
+Keeps the 13 register HDR blur shaders at wave128 while shaders above 16
+registers stay at wave64.
+
+Generated-by: LLM
+---
+diff --git a/src/freedreno/common/freedreno_dev_info.h b/src/freedreno/common/freedreno_dev_info.h
+index f2e684fb656d0cdbc4e96635340035415b559dba..9dad80f770e0fa6aa1523db5714ab518ff4ac1b1 100644
+--- a/src/freedreno/common/freedreno_dev_info.h
++++ b/src/freedreno/common/freedreno_dev_info.h
+@@ -234,7 +234,7 @@ struct fd_dev_info {
+ 
+       bool supports_double_threadsize;
+ 
+-      /* Lets fp32 fragment shaders double the threadsize at up to half the regfile. */
++      /* Lets fp32 fragment shaders double the threadsize at up to a third of the regfile. */
+       bool relaxed_fs_double_threadsize;
+ 
+       /* Dual-wave dispatch replaces THREAD128 (supports_double_threadsize)
+diff --git a/src/freedreno/ir3/ir3.c b/src/freedreno/ir3/ir3.c
+index 4a6f52bed1c3318b4e2f9cbcbfa3937e2247665a..9e99303124b871878be4442f7f2228c975903209 100644
+--- a/src/freedreno/ir3/ir3.c
++++ b/src/freedreno/ir3/ir3.c
+@@ -236,7 +236,7 @@ ir3_should_double_threadsize(struct ir3_shader_variant *v, unsigned regs_count)
+       } else {
+          const bool relaxed = v->type == MESA_SHADER_FRAGMENT &&
+                               compiler->info->props.relaxed_fs_double_threadsize;
+-         return regs_count * 2 <= compiler->reg_size_vec4 / (relaxed ? 2 : 4);
++         return regs_count * 2 <= compiler->reg_size_vec4 / (relaxed ? 3 : 4);
+       }
+    }
+ 

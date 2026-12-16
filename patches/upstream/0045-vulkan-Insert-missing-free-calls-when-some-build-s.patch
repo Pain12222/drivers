@@ -1,0 +1,28 @@
+From fed7931e682fd5dec35f1440952cad5644dc1b9d
+From: Igor Bereza <chest685@gmail.com>
+Subject: [PATCH] vulkan: Insert missing free() calls when some build stages fail
+
+Reviewed-by: Mel Henning <mhenning@darkrefraction.com>
+Part-of: <https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/47141>
+
+---
+diff --git a/src/vulkan/runtime/vk_acceleration_structure.c b/src/vulkan/runtime/vk_acceleration_structure.c
+index 31d013d7845345a4df11f6b9b2582b6a47d133a6..c8405bb6de381a095ba471cb397147c7da10f65f 100644
+--- a/src/vulkan/runtime/vk_acceleration_structure.c
++++ b/src/vulkan/runtime/vk_acceleration_structure.c
+@@ -1383,6 +1383,7 @@ vk_cmd_build_acceleration_structures(VkCommandBuffer commandBuffer,
+          result = vk_build_stage(ploc_build_internal, commandBuffer, device, meta, args, states, infoCount,
+                                  VK_PLOC_BUILD_FLAGS, false);
+          if (result != VK_SUCCESS) {
++            free(states);
+             vk_command_buffer_set_error(cmd_buffer, result);
+             return;
+          }
+@@ -1392,6 +1393,7 @@ vk_cmd_build_acceleration_structures(VkCommandBuffer commandBuffer,
+          result = vk_build_stage(hploc_build_internal, commandBuffer, device, meta, args, states, infoCount,
+                                  VK_HPLOC_BUILD_FLAGS, false);
+          if (result != VK_SUCCESS) {
++            free(states);
+             vk_command_buffer_set_error(cmd_buffer, result);
+             return;
+          }

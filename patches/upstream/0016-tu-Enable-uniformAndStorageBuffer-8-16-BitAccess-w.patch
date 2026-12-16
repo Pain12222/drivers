@@ -1,0 +1,33 @@
+From 650e49e4f5f17357c2f62f3ddaff8b819020e609
+From: Valentine Burley <valentine.burley@collabora.com>
+Subject: [PATCH] tu: Enable uniformAndStorageBuffer{8,16}BitAccess when supported
+
+UBO loads are already lowered to 32-bit loads and enabling the 8Bit
+feature fixes "Unsupported SPIR-V capability" warning spam.
+
+Signed-off-by: Valentine Burley <valentine.burley@collabora.com>
+Part-of: <https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/46334>
+
+---
+diff --git a/src/freedreno/vulkan/tu_device.cc b/src/freedreno/vulkan/tu_device.cc
+index f16888cf55fda2b013971dc1027e00385bdfef12..465e8d4e6819da5766e793d7772a4dccbd21b640 100644
+--- a/src/freedreno/vulkan/tu_device.cc
++++ b/src/freedreno/vulkan/tu_device.cc
+@@ -510,7 +510,7 @@ tu_get_features(struct tu_physical_device *pdevice,
+ 
+    /* Vulkan 1.1 */
+    features->storageBuffer16BitAccess            = pdevice->info->props.storage_16bit;
+-   features->uniformAndStorageBuffer16BitAccess  = false;
++   features->uniformAndStorageBuffer16BitAccess  = pdevice->info->props.storage_16bit;
+    features->storagePushConstant16               = false;
+    features->storageInputOutput16                = false;
+    features->multiview                           = true;
+@@ -531,7 +531,7 @@ tu_get_features(struct tu_physical_device *pdevice,
+    features->samplerMirrorClampToEdge            = true;
+    features->drawIndirectCount                   = true;
+    features->storageBuffer8BitAccess             = pdevice->info->props.storage_8bit;
+-   features->uniformAndStorageBuffer8BitAccess   = false;
++   features->uniformAndStorageBuffer8BitAccess   = pdevice->info->props.storage_8bit;
+    features->storagePushConstant8                = false;
+    features->shaderBufferInt64Atomics =
+       pdevice->info->props.has_64b_ssbo_atomics;

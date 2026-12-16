@@ -1,0 +1,38 @@
+From cd5f847eca27b2fcca6e736835230616652e987f
+From: Gurchetan Singh <gurchetan.singh.foss@gmail.com>
+Subject: [PATCH] freedreno/ir3: use disk_cache_get_function_identifier
+
+More cross-platform friendly.
+
+Already used in tu_device.cc, anv, and radv.
+
+Reviewed-by: Danylo Piliaiev <dpiliaiev@igalia.com>
+Reviewed-by: Rob Clark <rob.clark@oss.qualcomm.com>
+Part-of: <https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/47007>
+
+---
+diff --git a/src/freedreno/ir3/ir3_disk_cache.cpp b/src/freedreno/ir3/ir3_disk_cache.cpp
+index 4de5af5df114645027d51701af27e3d113bc5ff7..570eb3b7cb8d0fe9d32ec7f25713b91ab9930652 100644
+--- a/src/freedreno/ir3/ir3_disk_cache.cpp
++++ b/src/freedreno/ir3/ir3_disk_cache.cpp
+@@ -35,18 +35,12 @@ ir3_disk_cache_init(struct ir3_compiler *compiler)
+       return;
+ 
+    const char *renderer = fd_dev_name(compiler->dev_id);
+-   const struct build_id_note *note =
+-      build_id_find_nhdr_for_addr((const void *)ir3_disk_cache_init);
+-   unsigned build_id_len = build_id_length(note);
+-   assert(note && build_id_len == BUILD_ID_EXPECTED_HASH_LENGTH); /* sha1 */
+-
+-   const uint8_t *id_sha1 = build_id_data(note);
+-   assert(id_sha1);
+ 
+    blake3_hasher ctx;
+    uint8_t blake3[BLAKE3_KEY_LEN];
+    _mesa_blake3_init(&ctx);
+-   _mesa_blake3_update(&ctx, id_sha1, build_id_len);
++   if (!disk_cache_get_function_identifier((void *)ir3_disk_cache_init, &ctx))
++      return;
+    _mesa_blake3_update(&ctx, &compiler->options.uche_trap_base,
+                      sizeof(compiler->options.uche_trap_base));
+    _mesa_blake3_final(&ctx, blake3);

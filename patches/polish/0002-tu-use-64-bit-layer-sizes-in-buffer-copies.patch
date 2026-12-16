@@ -1,0 +1,28 @@
+tu: Use 64-bit layer sizes in buffer copies
+
+A row pitch of several MiB times the image height overflows 32 bits.
+
+Generated-by: LLM
+---
+diff --git a/src/freedreno/vulkan/tu_clear_blit.cc b/src/freedreno/vulkan/tu_clear_blit.cc
+index 51a64454fccd96495e151736082b5f35a566f0cf..d8618a55b3a6294684065a489e6145402ad726cb 100644
+--- a/src/freedreno/vulkan/tu_clear_blit.cc
++++ b/src/freedreno/vulkan/tu_clear_blit.cc
+@@ -2934,7 +2934,7 @@ tu_copy_buffer_to_image(struct tu_cmd_buffer *cmd,
+ 
+    uint32_t block_size = util_format_get_blocksize(src_format);
+    uint32_t pitch = src_width * block_size;
+-   uint32_t layer_size = src_height * pitch;
++   uint64_t layer_size = (uint64_t) src_height * pitch;
+ 
+    /* The source pitch register holds 21 bits, so wider rows are copied one at a time. */
+    const bool wide_pitch = pitch >= (1u << 21);
+@@ -3173,7 +3173,7 @@ tu_copy_image_to_buffer(struct tu_cmd_buffer *cmd,
+ 
+    uint32_t block_size = util_format_get_blocksize(dst_format);
+    uint32_t pitch = dst_width * block_size;
+-   uint32_t layer_size = pitch * dst_height;
++   uint64_t layer_size = (uint64_t) pitch * dst_height;
+ 
+    /* only the 2d path can rotate, reading back into the buffer needs the inverse */
+    const enum a6xx_rotation copy_rot = tu_copy_transform_rotation(info->pNext);

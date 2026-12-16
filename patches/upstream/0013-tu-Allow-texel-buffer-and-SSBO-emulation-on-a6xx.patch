@@ -1,0 +1,45 @@
+From 73196ec50b0ea96d6c8f5b100bf6f7f6781b6627
+From: Danylo Piliaiev <dpiliaiev@igalia.com>
+Subject: [PATCH] tu: Allow texel buffer and SSBO emulation on a6xx
+
+Both only needed resbase to read the buffer size, which is now can be
+read from the descriptor set memory.
+
+Assisted-by: LLM
+Signed-off-by: Danylo Piliaiev <dpiliaiev@igalia.com>
+Part-of: <https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/46208>
+
+---
+diff --git a/src/freedreno/vulkan/tu_device.cc b/src/freedreno/vulkan/tu_device.cc
+index bae296afd700eccea99076d6589ab0eb95530313..60033237fba057e8612ff0b10c1b64dd8dc802ab 100644
+--- a/src/freedreno/vulkan/tu_device.cc
++++ b/src/freedreno/vulkan/tu_device.cc
+@@ -85,18 +85,16 @@ static void
+ tu_physical_device_compiler_options_init(struct tu_physical_device *device,
+                                          struct tu_instance *instance)
+ {
+-   /* D3D12 texel buffer range emulation requires the resbase instruction, which appeared in 7xx. */
+-   if (fd_dev_gen(&device->dev_id) >= 7) {
+-      if (device->info->props.max_texel_buffer_range_elements < TU_D3D12_MAX_TEXEL_BUFFER_ELEMENTS) {
+-         assert(fd_dev_gen(&device->dev_id) == 7);
+-         device->compiler_options.enable_texel_buffer_emulation =
+-            instance->drirc.misc.enable_texel_buffer_emulation;
+-      }
+-      if (device->info->props.max_storage_buffer_range_bytes < TU_D3D12_MAX_STORAGE_BUFFER_RANGE_BYTES) {
+-         assert(fd_dev_gen(&device->dev_id) == 7);
+-         device->compiler_options.enable_ssbo_emulation =
+-            instance->drirc.misc.enable_ssbo_emulation;
+-      }
++   /* D3D12 texel buffer and SSBO range emulation. Without resbase the
++    * buffer size is read from the descriptor set memory.
++    */
++   if (device->info->props.max_texel_buffer_range_elements < TU_D3D12_MAX_TEXEL_BUFFER_ELEMENTS) {
++      assert(fd_dev_gen(&device->dev_id) <= 7);
++      device->compiler_options.enable_texel_buffer_emulation = instance->drirc.misc.enable_texel_buffer_emulation;
++   }
++   if (device->info->props.max_storage_buffer_range_bytes < TU_D3D12_MAX_STORAGE_BUFFER_RANGE_BYTES) {
++      assert(fd_dev_gen(&device->dev_id) <= 7);
++      device->compiler_options.enable_ssbo_emulation = instance->drirc.misc.enable_ssbo_emulation;
+    }
+ 
+    device->compiler_options.allow_oob_indirect_ubo_loads =

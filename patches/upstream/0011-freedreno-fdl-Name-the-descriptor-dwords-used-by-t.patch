@@ -1,0 +1,98 @@
+From 5c5c6eeca9bdb6712432ecfa95d7ce757d19a0d6
+From: Danylo Piliaiev <dpiliaiev@igalia.com>
+Subject: [PATCH] freedreno/fdl: Name the descriptor dwords used by texel/ssbo emulation
+
+SSBO and texel buffer emulation keep the encoded buffer size in descriptor
+dwords 7/8 and the SSBO address in dwords 11/12, instead of having a single
+source of truth, we hardcoded them.
+
+Assisted-by: LLM
+Signed-off-by: Danylo Piliaiev <dpiliaiev@igalia.com>
+Part-of: <https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/46208>
+
+---
+diff --git a/src/freedreno/fdl/fd6_view.cc b/src/freedreno/fdl/fd6_view.cc
+index 03b0d4db63599cb5ce7a0f645a7eda502e4b16dd..4e5fa9fe3bd306f6cb5d34facb24c9861a745a2b 100644
+--- a/src/freedreno/fdl/fd6_view.cc
++++ b/src/freedreno/fdl/fd6_view.cc
+@@ -673,10 +673,12 @@ fdl6_buffer_view_init(uint32_t *descriptor, enum pipe_format format,
+          }
+ 
+          uint64_t encoded_size = (uint64_t) size << 6ull;
+-         descriptor[7] = A6XX_TEX_MEMOBJ_7_FLAG_LO(encoded_size & 0x7FFFFFF);
+-         descriptor[8] = A6XX_TEX_MEMOBJ_8_FLAG_HI(encoded_size >> 26);
+-         descriptor[11] = iova;
+-         descriptor[12] = iova >> 32;
++         descriptor[FDL6_EMULATED_BUFFER_SIZE_DWORD] =
++            A6XX_TEX_MEMOBJ_7_FLAG_LO(encoded_size & 0x7FFFFFF);
++         descriptor[FDL6_EMULATED_BUFFER_SIZE_DWORD + 1] =
++            A6XX_TEX_MEMOBJ_8_FLAG_HI(encoded_size >> 26);
++         descriptor[FDL6_EMULATED_SSBO_ADDR_DWORD] = iova;
++         descriptor[FDL6_EMULATED_SSBO_ADDR_DWORD + 1] = iova >> 32;
+       }
+    } else if (CHIP >= A8XX) {
+       descriptor[0] = A8XX_TEX_MEMOBJ_0_INSTANCE_DESC_BASE_LO(iova);
+diff --git a/src/freedreno/fdl/freedreno_layout.h b/src/freedreno/fdl/freedreno_layout.h
+index da66c6fa60dd485607af1660c335d04d78182751..7cf7ea48f81432dbfdd05ea840e86e3e6bac232f 100644
+--- a/src/freedreno/fdl/freedreno_layout.h
++++ b/src/freedreno/fdl/freedreno_layout.h
+@@ -479,6 +479,13 @@ uint32_t fdl6_get_bank_shift(const struct fdl_ubwc_config *config);
+ 
+ ENDC;
+ 
++/* Dwords of an A6XX/A7XX buffer descriptor that the D3D12 range emulation
++ * for SSBOs and texel buffers fills. They overlap the UBWC flag buffer
++ * fields, which buffers don't use.
++ */
++#define FDL6_EMULATED_BUFFER_SIZE_DWORD 7
++#define FDL6_EMULATED_SSBO_ADDR_DWORD   11
++
+ #ifdef __cplusplus
+ #include "common/fd_hw_common.h"
+ template <chip CHIP>
+diff --git a/src/freedreno/vulkan/tu_cmd_buffer.cc b/src/freedreno/vulkan/tu_cmd_buffer.cc
+index cb873371db94a189a442171fef2fff336aa9adba..a0a249f8a672c5fe912cc84a652c3d0eb0b8b354 100644
+--- a/src/freedreno/vulkan/tu_cmd_buffer.cc
++++ b/src/freedreno/vulkan/tu_cmd_buffer.cc
+@@ -4964,8 +4964,8 @@ tu_bind_descriptor_sets(struct tu_cmd_buffer *cmd,
+                         va += offset;
+ 
+                         if (cmd->device->physical_device->compiler_options.enable_ssbo_emulation) {
+-                           dst_desc[11] = va;
+-                           dst_desc[12] = va >> 32;
++                           dst_desc[FDL6_EMULATED_SSBO_ADDR_DWORD] = va;
++                           dst_desc[FDL6_EMULATED_SSBO_ADDR_DWORD + 1] = va >> 32;
+                         }
+ 
+                         unsigned new_offset = (va & 0x3f) >> offset_shift;
+diff --git a/src/freedreno/vulkan/tu_descriptor_set.cc b/src/freedreno/vulkan/tu_descriptor_set.cc
+index 36debef4dee017d84136744355745a81b1fa456d..cedf854b09f8f95054b21a3a9792b34bba4902a8 100644
+--- a/src/freedreno/vulkan/tu_descriptor_set.cc
++++ b/src/freedreno/vulkan/tu_descriptor_set.cc
+@@ -1075,8 +1075,8 @@ write_emulated_texel_buffer_descriptor_common(uint32_t *dst,
+    uint64_t encoded = MIN2(elements, TU_D3D12_MAX_TEXEL_BUFFER_ELEMENTS);
+    encoded |= uint64_t(offset_texels & (aligment - 1)) << 30llu;
+    encoded <<= 6;
+-   dst[7] = A6XX_TEX_MEMOBJ_7_FLAG_LO(encoded & 0x7FFFFFF);
+-   dst[8] = A6XX_TEX_MEMOBJ_8_FLAG_HI(encoded >> 26);
++   dst[FDL6_EMULATED_BUFFER_SIZE_DWORD] = A6XX_TEX_MEMOBJ_7_FLAG_LO(encoded & 0x7FFFFFF);
++   dst[FDL6_EMULATED_BUFFER_SIZE_DWORD + 1] = A6XX_TEX_MEMOBJ_8_FLAG_HI(encoded >> 26);
+ 
+    tu_desc_set_swiz<CHIP>(dst, tu_swiz(X, Y, Z, W));
+ }
+diff --git a/src/freedreno/vulkan/tu_shader.cc b/src/freedreno/vulkan/tu_shader.cc
+index 8f2d895eb10b0fb9d8a618e93b028ce1d54e0c02..6f3724c9f33730cf84625711ba4cc04c697b0cf2 100644
+--- a/src/freedreno/vulkan/tu_shader.cc
++++ b/src/freedreno/vulkan/tu_shader.cc
+@@ -1908,9 +1908,8 @@ build_ssbo_global_addr(nir_builder *b,
+          nir_load_const_ir3(b, 2, 32, nir_imm_int(b, 0), .base = dword_base);
+    }
+ 
+-   nir_def *descriptor_offset = nir_iadd_imm(
+-      b, nir_imul_imm(b, bindless->src[0].ssa, FDL6_TEX_CONST_DWORDS * 4),
+-      11 * 4);
++   nir_def *descriptor_offset = nir_iadd_imm(b, nir_imul_imm(b, bindless->src[0].ssa, FDL6_TEX_CONST_DWORDS * 4),
++                                             FDL6_EMULATED_SSBO_ADDR_DWORD * 4);
+    nir_def *descriptor_words = nir_load_global_offset(
+       b, 2, 32, nir_pack_64_2x32(b, set_base), descriptor_offset,
+       .access = static_cast<enum gl_access_qualifier>(

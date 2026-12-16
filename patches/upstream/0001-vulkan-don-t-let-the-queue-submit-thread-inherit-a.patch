@@ -1,0 +1,32 @@
+From afe1e0d5026d3879af483357ff21ae99be4ecba0
+From: Mike Blumenkrantz <michael.blumenkrantz@gmail.com>
+Subject: [PATCH] vulkan: don't let the queue submit thread inherit a pinned affinity
+
+the submit thread is created from the app thread, which mesa_pin_threads
+may have pinned to one cpu
+
+Generated-by: LLM
+Part-of: <https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/45386>
+
+---
+diff --git a/src/vulkan/runtime/vk_queue.c b/src/vulkan/runtime/vk_queue.c
+index 244395d5e060039393449201f818f0b68300870c..2b592090c1e985c816de31282c6e0a8d19ada7ef 100644
+--- a/src/vulkan/runtime/vk_queue.c
++++ b/src/vulkan/runtime/vk_queue.c
+@@ -25,6 +25,7 @@
+ 
+ #include "util/perf/cpu_trace.h"
+ #include "util/u_debug.h"
++#include "util/u_thread.h"
+ #include <inttypes.h>
+ 
+ #include "vk_alloc.h"
+@@ -738,6 +739,8 @@ vk_queue_submit_thread_func(void *_data)
+    struct vk_queue *queue = _data;
+    VkResult result;
+ 
++   util_set_current_thread_full_affinity();
++
+    mtx_lock(&queue->submit.mutex);
+ 
+    while (queue->submit.thread_run) {

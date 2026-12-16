@@ -1,0 +1,54 @@
+From f0bc8697b537f853563e5e489f0ffd29434a6978
+From: Birk Skyum <birk.skyum@pm.me>
+Subject: [PATCH] tu: Mark signed 4x8 integer dot products as accelerated
+
+The signed and saturating signed 4x8 packed dot product properties
+were hard-coded false, with TODOs suggesting that emulation might
+be fast enough to count as accelerated. Remove the TODOs and keep
+the emulated path false intentionally.
+
+Report both as accelerated only when dp4acc and compliant dp4acc
+are available. This matches ir3's has_sdot_4x8 check for emitting
+the native signed dot instruction. Otherwise, ir3 lowers signed
+dot to several multiplies and adds, which does not count as
+accelerated. Unsigned and mixed dot products continue to follow
+dp2acc. llama.cpp's Vulkan backend only enables its integer dot
+kernels when signed dot product is reported as accelerated.
+
+This enables the signed properties on a7xx gen3 and a8xx, including
+the X2-85 and X2-90. They remain false on the X1-85, X1-45 and the
+rest of a7xx gen2, as well as all of a6xx. No hardware with
+compliant dp4acc was tested, so no performance gain or matmul
+test results are claimed.
+
+Part-of: <https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/45342>
+
+---
+diff --git a/src/freedreno/vulkan/tu_device.cc b/src/freedreno/vulkan/tu_device.cc
+index 5ea5ca8efe6e2c88f5e8b121c08186211a0b4a5a..b3b064023ea5bf7c3bb793b99402eef74d693d60 100644
+--- a/src/freedreno/vulkan/tu_device.cc
++++ b/src/freedreno/vulkan/tu_device.cc
+@@ -1143,8 +1143,9 @@ tu_get_physical_device_properties_1_3(struct tu_physical_device *pdevice,
+    p->integerDotProduct8BitMixedSignednessAccelerated = false;
+    p->integerDotProduct4x8BitPackedUnsignedAccelerated =
+       pdevice->info->props.has_dp2acc;
+-   /* TODO: we should be able to emulate 4x8BitPackedSigned fast enough */
+-   p->integerDotProduct4x8BitPackedSignedAccelerated = false;
++   p->integerDotProduct4x8BitPackedSignedAccelerated =
++      pdevice->info->props.has_dp4acc &&
++      pdevice->info->props.has_compliant_dp4acc;
+    p->integerDotProduct4x8BitPackedMixedSignednessAccelerated =
+       pdevice->info->props.has_dp2acc;
+    p->integerDotProduct16BitUnsignedAccelerated = false;
+@@ -1161,8 +1162,9 @@ tu_get_physical_device_properties_1_3(struct tu_physical_device *pdevice,
+    p->integerDotProductAccumulatingSaturating8BitMixedSignednessAccelerated = false;
+    p->integerDotProductAccumulatingSaturating4x8BitPackedUnsignedAccelerated =
+       pdevice->info->props.has_dp2acc;
+-   /* TODO: we should be able to emulate Saturating4x8BitPackedSigned fast enough */
+-   p->integerDotProductAccumulatingSaturating4x8BitPackedSignedAccelerated = false;
++   p->integerDotProductAccumulatingSaturating4x8BitPackedSignedAccelerated =
++      pdevice->info->props.has_dp4acc &&
++      pdevice->info->props.has_compliant_dp4acc;
+    p->integerDotProductAccumulatingSaturating4x8BitPackedMixedSignednessAccelerated =
+       pdevice->info->props.has_dp2acc;
+    p->integerDotProductAccumulatingSaturating16BitUnsignedAccelerated = false;

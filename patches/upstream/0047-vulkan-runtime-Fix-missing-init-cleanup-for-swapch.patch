@@ -1,0 +1,45 @@
+From 38c54aa8e5bdcee2745e52888f8257615e56d96e
+From: Zeng Cheng <822525762@qq.com>
+Subject: [PATCH] vulkan/runtime: Fix missing init/cleanup for swapchain_name_mtx
+
+swapchain_name_mtx was never initialized in vk_device_init(), but is
+used by vkSetDebugUtilsObjectNameEXT when the object is a Surface or
+Swapchain (vk_debug_utils.c:332). Locking an uninitialized mutex is
+undefined behavior and crashes with musl libc.
+
+Additionally, swapchain_name hash table and its entries (each a
+vk_strdup'd object name string) were never freed in vk_device_finish().
+
+Reviewed-by: Lionel Landwerlin <lionel.g.landwerlin@intel.com>
+Reviewed-by: Samuel Pitoiset <samuel.pitoiset@gmail.com>
+Part-of: <https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/47339>
+
+---
+diff --git a/src/vulkan/runtime/vk_device.c b/src/vulkan/runtime/vk_device.c
+index 5f1bd5eaa07d3449f54ad3d7069d22289ec953dd..1cd54a4e8492dbc57aa42e148f6e4d53c3152cfa 100644
+--- a/src/vulkan/runtime/vk_device.c
++++ b/src/vulkan/runtime/vk_device.c
+@@ -252,6 +252,9 @@ vk_device_init(struct vk_device *device,
+    mtx_init(&device->swapchain_private_mtx, mtx_plain);
+    device->swapchain_private = NULL;
+ 
++   mtx_init(&device->swapchain_name_mtx, mtx_plain);
++   device->swapchain_name = NULL;
++
+    simple_mtx_init(&device->trace_mtx, mtx_plain);
+ 
+    vk_foreach_struct_const (sType, ext, pCreateInfo->pNext) {
+@@ -335,6 +338,13 @@ vk_device_finish(struct vk_device *device)
+    }
+    mtx_destroy(&device->swapchain_private_mtx);
+ 
++   if (device->swapchain_name) {
++      hash_table_foreach(device->swapchain_name, entry)
++         vk_free(&device->alloc, entry->data);
++      _mesa_hash_table_destroy(device->swapchain_name, NULL);
++   }
++   mtx_destroy(&device->swapchain_name_mtx);
++
+    simple_mtx_destroy(&device->trace_mtx);
+ 
+    vk_object_base_finish(&device->base);

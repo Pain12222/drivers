@@ -36,6 +36,7 @@ export SOURCE_DATE_EPOCH
 if [ "$VARIANT" != baseline ]; then
     case "$VARIANT" in
         fixed) patch_sets="$FIXED_PATCH_SETS" ;;
+        next) patch_sets="$FIXED_PATCH_SETS $NEXT_PATCH_SETS" ;;
         try-*) patch_sets="$FIXED_PATCH_SETS ${VARIANT#try-}" ;;
         *) patch_sets="$VARIANT" ;;
     esac

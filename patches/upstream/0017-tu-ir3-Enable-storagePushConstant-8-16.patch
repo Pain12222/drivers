@@ -1,0 +1,50 @@
+From 55cfd6e78cb29a34016f000786366c34a1b6064f
+From: Valentine Burley <valentine.burley@collabora.com>
+Subject: [PATCH] tu, ir3: Enable storagePushConstant{8,16}
+
+Lower 8-bit and 16-bit push constant loads to 32-bit loads, matching the
+existing UBO load handling.
+
+Since push constants don't use descriptors, these features can be enabled
+unconditionally, unlike the other 8-bit and 16-bit storage features.
+
+Signed-off-by: Valentine Burley <valentine.burley@collabora.com>
+Part-of: <https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/46334>
+
+---
+diff --git a/src/freedreno/ir3/ir3_nir.c b/src/freedreno/ir3/ir3_nir.c
+index 3d4fa1db2bf63ed019ef689931544cc996449565..143f62fee6c10e65a7ddef8dc10537bc0e171fdd 100644
+--- a/src/freedreno/ir3/ir3_nir.c
++++ b/src/freedreno/ir3/ir3_nir.c
+@@ -1216,7 +1216,8 @@ ir3_mem_access_size_align(nir_intrinsic_op intrin, uint8_t bytes,
+    else if (bit_size >= 32)
+       bit_size = 32;
+ 
+-   if (intrin == nir_intrinsic_load_ubo)
++   if (intrin == nir_intrinsic_load_ubo ||
++       intrin == nir_intrinsic_load_push_constant)
+       bit_size = 32;
+ 
+    return (nir_mem_access_size_align){
+diff --git a/src/freedreno/vulkan/tu_device.cc b/src/freedreno/vulkan/tu_device.cc
+index 465e8d4e6819da5766e793d7772a4dccbd21b640..7af38d811e90ff044ee1b3cf606c3d625089f2a8 100644
+--- a/src/freedreno/vulkan/tu_device.cc
++++ b/src/freedreno/vulkan/tu_device.cc
+@@ -511,7 +511,7 @@ tu_get_features(struct tu_physical_device *pdevice,
+    /* Vulkan 1.1 */
+    features->storageBuffer16BitAccess            = pdevice->info->props.storage_16bit;
+    features->uniformAndStorageBuffer16BitAccess  = pdevice->info->props.storage_16bit;
+-   features->storagePushConstant16               = false;
++   features->storagePushConstant16               = true;
+    features->storageInputOutput16                = false;
+    features->multiview                           = true;
+    /* Multiview + GS seems to hang on a6xx. We also don't yet support the
+@@ -532,7 +532,7 @@ tu_get_features(struct tu_physical_device *pdevice,
+    features->drawIndirectCount                   = true;
+    features->storageBuffer8BitAccess             = pdevice->info->props.storage_8bit;
+    features->uniformAndStorageBuffer8BitAccess   = pdevice->info->props.storage_8bit;
+-   features->storagePushConstant8                = false;
++   features->storagePushConstant8                = true;
+    features->shaderBufferInt64Atomics =
+       pdevice->info->props.has_64b_ssbo_atomics;
+    features->shaderSharedInt64Atomics            = false;

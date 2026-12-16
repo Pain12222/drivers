@@ -1,0 +1,92 @@
+From 2fae1d0db80f361502a89d670919c1701badd9e3
+From: Danylo Piliaiev <dpiliaiev@igalia.com>
+Subject: [PATCH] tu: Add QCTDD08049535_numnonposvar_alignment for a7xx gen1/gen2
+
+On a7xx gen1/gen2, when the FS varyings in VPC take an odd number of
+vec4 slots (+ some conditions about number of contexts and visible
+prims that are impossible to detect), VPC_PS_CNTL::NUMNONPOSVAR has to
+be padded by one more vec4. Otherwise something goes wrong with varying
+storage alloc/dealloc: sometimes we get garbage in loaded varyings,
+unless (ei) is removed or moved much later. The padding of
+::NUMNONPOSVAR is what prop driver is doing on a7xx gen1/gen2 and
+doesn't do on gen3.
+
+Fixes rendering corruption in "Devil May Cry 5".
+
+Signed-off-by: Danylo Piliaiev <dpiliaiev@igalia.com>
+Part-of: <https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/45615>
+
+---
+diff --git a/src/freedreno/common/freedreno_dev_info.h b/src/freedreno/common/freedreno_dev_info.h
+index bb6b4aea4e2f856af422beeb3f8ae1a02ecd9b32..b973548d82180d5f1b88d0e382770fb677788f4b 100644
+--- a/src/freedreno/common/freedreno_dev_info.h
++++ b/src/freedreno/common/freedreno_dev_info.h
+@@ -506,6 +506,16 @@ struct fd_dev_info {
+        * of dst_type
+        */
+       bool QCTDD06363318_movs_half : 1;
++      /* On a7xx gen1/gen2, when the FS varyings in VPC take an odd number of
++       * vec4 slots (+ some conditions about number of contexts and visible
++       * prims that are impossible to detect), VPC_PS_CNTL::NUMNONPOSVAR has to
++       * be padded by one more vec4. Otherwise something goes wrong with varying
++       * storage alloc/dealloc: sometimes we get garbage in loaded varyings,
++       * unless (ei) is removed or moved much later. The padding of
++       * ::NUMNONPOSVAR is what prop driver is doing on a7xx gen1/gen2 and
++       * doesn't do on gen3.
++       */
++      bool QCTDD08049535_numnonposvar_alignment : 1;
+       /* Is lock/unlock sequence needed at end of compute shader? */
+       bool QCTDD08407086_cs_lock_unlock : 1;
+       /* Having zero consts in one FS may corrupt consts in follow up FSs,
+diff --git a/src/freedreno/common/freedreno_dev_info.py b/src/freedreno/common/freedreno_dev_info.py
+index d0da7f2768073f1d58b31851f4d1fdee6322be8c..2699ff8b3a38351c20b6ee1723cdd0e36869203a 100644
+--- a/src/freedreno/common/freedreno_dev_info.py
++++ b/src/freedreno/common/freedreno_dev_info.py
+@@ -41,6 +41,7 @@ class CCUColorCacheFraction(Enum):
+ 
+ quirk_names = {
+     "QCTDD06363318": "movs_half",
++    "QCTDD08049535": "numnonposvar_alignment",
+     "QCTDD08407086": "cs_lock_unlock",
+     "QCTDD08517960": "fs_constlen",
+     "QCTDD08901551": "stsc_ss",
+diff --git a/src/freedreno/common/freedreno_devices.py b/src/freedreno/common/freedreno_devices.py
+index 2c4b9c566f8107b2c76463b0d27f3f5070cefab6..2c726166e8e8919ab3a9a0d0ccfb631ff5e873b8 100644
+--- a/src/freedreno/common/freedreno_devices.py
++++ b/src/freedreno/common/freedreno_devices.py
+@@ -858,6 +858,7 @@ a7xx_gen1 = GPUProps(
+         relaxed_fs_double_threadsize = True,
+         enable_tp_ubwc_flag_hint = True,
+         reading_shading_rate_requires_smask_quirk = True,
++        QCTDD08049535 = True,
+         QCTDD08407086 = True,
+         QCTDD08517960 = True,
+     )
+@@ -878,6 +879,7 @@ a7xx_gen2 = GPUProps(
+         has_64b_image_atomics = True,
+         has_implicit_fragface_fragcoord_ij_linear = True,
+ 
++        QCTDD08049535 = True,
+         QCTDD08901551 = True,
+         QCTDD08517960 = True,
+     )
+diff --git a/src/freedreno/vulkan/tu_shader.cc b/src/freedreno/vulkan/tu_shader.cc
+index 77925e5679fd768504807808e664212be33f9dbf..8f2d895eb10b0fb9d8a618e93b028ce1d54e0c02 100644
+--- a/src/freedreno/vulkan/tu_shader.cc
++++ b/src/freedreno/vulkan/tu_shader.cc
+@@ -2794,9 +2794,14 @@ tu6_emit_fs_inputs(struct tu_cs *cs, const struct ir3_shader_variant *fs)
+    unsigned primid_loc = ir3_find_input_loc(fs, VARYING_SLOT_PRIMITIVE_ID);
+    unsigned viewid_loc = ir3_find_input_loc(fs, VARYING_SLOT_VIEW_INDEX);
+ 
++   unsigned num_nonpos_var = fs->total_in;
++   if (FD_QUIRK(cs->device->physical_device->info, QCTDD08049535_numnonposvar_alignment) &&
++       (DIV_ROUND_UP(num_nonpos_var, 4) & 1))
++      num_nonpos_var += 4;
++
+    tu_cs_emit_regs(
+       cs,
+-      VPC_PS_CNTL(CHIP, .numnonposvar = fs->total_in, .primidloc = primid_loc,
++      VPC_PS_CNTL(CHIP, .numnonposvar = num_nonpos_var, .primidloc = primid_loc,
+                   .varying = fs && fs->total_in, .viewidloc = viewid_loc));
+ }
+ 

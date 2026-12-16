@@ -1,0 +1,80 @@
+From 35043582a93f8656f6c4f70a3417383a91a16334
+From: Georg Lehmann <dadschoorse@gmail.com>
+Subject: [PATCH] ir3: fuse umad24
+
+Part-of: <https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/46978>
+
+---
+diff --git a/src/freedreno/ir3/ir3_compiler.c b/src/freedreno/ir3/ir3_compiler.c
+index 57004c625520e3977c54d071f9f41571d17961fd..8b8110996ec6290977e11c85c0e6019225f0932b 100644
+--- a/src/freedreno/ir3/ir3_compiler.c
++++ b/src/freedreno/ir3/ir3_compiler.c
+@@ -161,6 +161,7 @@ static const nir_shader_compiler_options ir3_base_options = {
+    .has_find_msb_rev = true,
+    .has_imul24 = true,
+    .has_umul24 = true,
++   .has_umad24 = true,
+    .has_umul_16x16 = true,
+    .has_icsel_eqz32 = true,
+    .has_icsel_eqz16 = true,
+diff --git a/src/freedreno/ir3/ir3_compiler_nir.c b/src/freedreno/ir3/ir3_compiler_nir.c
+index 0ee944f697e95fd6171e051b972328f6c9076efb..af841806194fe33bd3c9cabb2a73c30b101e65f1 100644
+--- a/src/freedreno/ir3/ir3_compiler_nir.c
++++ b/src/freedreno/ir3/ir3_compiler_nir.c
+@@ -872,6 +872,15 @@ emit_alu(struct ir3_context *ctx, nir_alu_instr *alu)
+          dst = ir3_MAD_S24_rpt(b, dst_sz, src[0], 0, src[1], 0, src[2], 0);
+       }
+       break;
++   case nir_op_umad24:
++      if (use_shared) {
++         dst = ir3_ADD_U_rpt(b, dst_sz,
++                             ir3_MUL_U24_rpt(b, dst_sz, src[0], 0, src[1], 0),
++                             0, src[2], 0);
++      } else {
++         dst = ir3_MAD_U24_rpt(b, dst_sz, src[0], 0, src[1], 0, src[2], 0);
++      }
++      break;
+    case nir_op_imul:
+       compile_assert(ctx, alu->def.bit_size == 8 || alu->def.bit_size == 16);
+       dst = ir3_MUL_S24_rpt(b, dst_sz, src[0], 0, src[1], 0);
+diff --git a/src/freedreno/ir3/ir3_nir_analyze_ubo_ranges.c b/src/freedreno/ir3/ir3_nir_analyze_ubo_ranges.c
+index 3a1a41dd194d8d30a28feaecf4894978aa1a1ba0..ba1afb846c8ce5d6ce801fa3b586bf54e3d955fc 100644
+--- a/src/freedreno/ir3/ir3_nir_analyze_ubo_ranges.c
++++ b/src/freedreno/ir3/ir3_nir_analyze_ubo_ranges.c
+@@ -219,7 +219,7 @@ handle_partial_const(nir_builder *b, nir_def **srcp, int *offp)
+    nir_alu_instr *alu = nir_def_as_alu((*srcp));
+    assert(alu->def.num_components == 1);
+ 
+-   if (alu->op == nir_op_imad24_ir3) {
++   if (alu->op == nir_op_imad24_ir3 || alu->op == nir_op_umad24) {
+       /* This case is slightly more complicated as we need to
+        * replace the imad24_ir3 with an imul24:
+        */
+@@ -227,8 +227,13 @@ handle_partial_const(nir_builder *b, nir_def **srcp, int *offp)
+          return;
+ 
+       *offp += nir_src_as_uint(alu->src[2].src);
+-      *srcp = nir_imul24(b, nir_ssa_for_alu_src(b, alu, 0),
+-                         nir_ssa_for_alu_src(b, alu, 1));
++      if (alu->op == nir_op_imad24_ir3) {
++         *srcp = nir_imul24(b, nir_ssa_for_alu_src(b, alu, 0),
++                            nir_ssa_for_alu_src(b, alu, 1));
++      } else {
++         *srcp = nir_umul24(b, nir_ssa_for_alu_src(b, alu, 0),
++                            nir_ssa_for_alu_src(b, alu, 1));
++      }
+ 
+       return;
+    }
+diff --git a/src/freedreno/ir3/ir3_nir_imul.py b/src/freedreno/ir3/ir3_nir_imul.py
+index 7294153534e7aa4374767d10800224c2e8edf681..f91ff28e705625d558aa1b9f34bc4ad9ee96c36e 100644
+--- a/src/freedreno/ir3/ir3_nir_imul.py
++++ b/src/freedreno/ir3/ir3_nir_imul.py
+@@ -13,6 +13,7 @@ imul_lowering = [
+         # run late, and this is kinda imul related, this seems like a
+         # good place for it:
+         (('iadd', ('imul24(is_only_used_by_iadd)', 'a', 'b'), 'c'), ('imad24_ir3', 'a', 'b', 'c')),
++        (('iadd', ('umul24(is_only_used_by_iadd)', 'a', 'b'), 'c'), ('umad24', 'a', 'b', 'c')),
+ ]
+ 
+ 
