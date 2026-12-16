@@ -2,7 +2,8 @@
 
 ## Install
 
-1. Download `turnip-26.3.2-baseline.zip` from the workflow run. Do not extract it.
+1. Download `turnip-26.3.2-fixed-v4.zip` from
+   [Releases](https://github.com/Pain12222/drivers/releases). Do not extract it.
 2. Copy it to the phone.
 3. In an app that supports custom drivers, open its GPU driver settings and import the ZIP.
    In Winlator builds that support it: container settings, Graphics Driver, import driver.
@@ -34,3 +35,15 @@ Record:
 | | | | | | | |
 
 For a crash or black screen, also note the app, the game and the last thing on screen.
+
+## Change Turnip settings for a test
+
+With USB debugging on, settings can be changed from a PC without rebuilding:
+
+```bash
+adb shell setprop debug.mesa.tu.debug gmem,startup
+adb shell am force-stop <app package>
+adb logcat -s TU
+```
+
+Clear it afterwards with `adb shell "setprop debug.mesa.tu.debug ''"`.

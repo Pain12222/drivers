@@ -15,7 +15,7 @@ def main(library_path, zip_path):
         "schemaVersion": 1,
         "name": f"Turnip {version} {variant}",
         "description": f"Unmodified {source}" if variant == "baseline" else f"{source} plus {variant} patches",
-        "author": "Mesa",
+        "author": "Pain12222",
         "packageVersion": env["PACKAGE_VERSION"],
         "vendor": "Mesa",
         "driverVersion": version,

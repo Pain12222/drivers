@@ -1,6 +1,45 @@
 # Driver research
 
-Inspected 2026-12-16. Nothing here is merged. "Not checked" means unknown.
+Inspected 2026-12-16. "Not checked" means unknown.
+
+## This project: `fixed-v4`
+
+Base: Mesa 26.3.2 (`959338a325`), NDK r29, API 35, KGSL.
+
+| Patch set | Source | Area | Measured |
+|---|---|---|---|
+| `udiv` | Upstream `fa252c1c966`, `6259aefccde` (MR 44365) | NIR, IR3 | `core.compute_udiv` passes |
+| `submit` | This repository | KGSL submission | `stress.many_command_buffers_one_submit` passes |
+| `nestedmap` | This repository | Memory mapping | `compat.nested_map` passes |
+| `wave128` | This repository | IR3 thread size, A7xx gen1 | HDR 21.4 to 27.5 fps |
+| `tunesmall` | This repository | GMEM/SYSMEM autotuner, chip `0x07030002` | HDR 27.3 to 30.4 fps |
+
+No patch changes the list of Vulkan extensions.
+
+## Tried and not used
+
+| Change | Result |
+|---|---|
+| Compressed swapchain usage bit | No change in HDR or pipeline barriers |
+| Autotuner GMEM cost factor 11 to 10 | No change in HDR |
+| `TU_DEBUG=sysmem` | No change in HDR |
+| `TU_DEBUG=gmem` | HDR 21.4 to 24.0 fps unpatched, 27.3 to 30.3 fps with `wave128`; not forced, to leave other render passes alone |
+| 6 texture fetches in flight instead of 8 | HDR GPU passes about 1 ms slower, two runs against one |
+
+## HDR scene analysis
+
+GPU trace at 3840x2160: scene pass about 4 ms, two fullscreen blur passes about 20 ms
+each before `wave128` and about 15 ms with `wave128` and `tunesmall`. The blur shaders use
+13 full registers and 25 texture samples.
+
+## Open ideas, untested
+
+1. Mesa MR 45752, A7xx gen1 fixes.
+2. Early preamble off for A7xx gen1.
+3. Scalar predicates off for A7xx gen1.
+4. Mesa `8d91b02391e`, descriptor prefetch limit per GPU.
+5. KGSL maximum power constraint.
+6. Row-by-row buffer copies when the pitch exceeds the hardware field.
 
 ## WinNative Turnip 1.19-b
 
@@ -15,8 +54,9 @@ Inspected 2026-12-16. Nothing here is merged. "Not checked" means unknown.
 | GMEM/SYSMEM | Autotuner bandwidth factor 11 changed to 10 |
 | Android | AIMapper gralloc, UBWC swapchain usage bit, UBWC detection without `gmsm` |
 | Memory, Vulkan extensions | Not checked beyond the scripts above |
-| Known rendering bugs | Not checked |
-| Benchmarks | Owner saw a better score in some tests; numbers not recorded yet |
+| Checks | 106 of 114; fails 32-bit and 16-bit division and the 4096 command buffer check |
+| Known crashes | Compute N-body scene crashed in 3 of 3 rounds |
+| Benchmarks | HDR 21.5 fps. Pipeline barriers 266 fps, with frames queued past screen refresh |
 
 ## StevenMXZ Adreno-Tools-Drivers (A7xx variant)
 
@@ -40,11 +80,3 @@ Its commits were not found in Mesa `main` (`c13ab2b3e7`).
 | Palazos/Adreno-Tools-Custom-Drivers | No source in the repository; release ZIPs 26.2.0 and 25.1.0 not inspected |
 | K11MCH1/AdrenoToolsDrivers | Emulator usage guides; binaries not inspected |
 | bylaws/AdrenoToolsDrivers | Repository not found |
-
-## Candidate patches, to build one at a time
-
-1. MR 45752.
-2. Early preamble off for A7xx gen1.
-3. Scalar predicates off for A7xx gen1.
-4. UBWC swapchain usage bit.
-5. Autotuner bandwidth factor.
