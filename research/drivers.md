@@ -17,6 +17,65 @@ Base: Mesa 26.3.2 (`959338a325`), NDK r29, API 35, KGSL.
 
 No patch changes the list of Vulkan extensions.
 
+## `next`: commits taken from Mesa `main`
+
+Applied on top of the `fixed` sets, in merge order. "Adjusted" means edited by hand to apply
+to 26.3.2.
+
+| Commit | Change |
+|---|---|
+| `45abb7cedbf` | util: add util_set_current_thread_full_affinity |
+| `afe1e0d5026` | vulkan: don't let the queue submit thread inherit a pinned affinity |
+| `af60682ce52` | tu: modify hull shader programming |
+| `9bcbe597503` | driconf: Allow ranges to match a single value |
+| `d964945505d` | driconf: Support "application_versions" attribute on <engine> |
+| `a799b0baca9` | tu: Apply tu_enable_ssbo_emulation workaround to all UE5 games |
+| `a1e9f888421` | tu/kgsl: Fix BDA capture/replay failures due to deferred VA frees |
+| `f0bc8697b53` | tu: Mark signed 4x8 integer dot products as accelerated |
+| `e14789a70e3` | tu: Report unsigned and mixed 4x8 dot acceleration with dp4acc |
+| `2fae1d0db80` | tu: Add QCTDD08049535_numnonposvar_alignment for a7xx gen1/gen2 |
+| `8a494f248a7` | tu: Emit pending flushes when ending a command buffer in a s/r chain |
+| `5c5c6eeca9b` | freedreno/fdl: Name the descriptor dwords used by texel/ssbo emulation |
+| `a84e5bacf90` | tu: Read SSBO and texel buffer sizes from descriptor memory without resbase |
+| `73196ec50b0` | tu: Allow texel buffer and SSBO emulation on a6xx |
+| `cc656a6ce1e` | tu: Avoid 32B rollover only for BOs which may be submitted as IB1 |
+| `df911094d36` | tu/kgsl: Actually pass KGSL_MEMFLAGS_FORCE_32BIT to the kernel |
+| `650e49e4f5f` | tu: Enable uniformAndStorageBuffer{8,16}BitAccess when supported |
+| `55cfd6e78cb` | tu, ir3: Enable storagePushConstant{8,16} |
+| `39ab13b6159` | tu: make all descriptor sets available to vkd3d-proton |
+| `2860cb49867` | ir3: don't align preamble allocs to const_upload_unit |
+| `b10b47de3d9` | tu/kgsl: Fall back to a 256 GiB VA size without KGSL_PROP_GPU_VA64_SIZE |
+| `8d91b02391e` | ir3: Set the descriptor prefetch limit per GPU and per stage (adjusted) |
+| `a22d259f797` | vulkan/queue: use COMMAND scope for single-batch submits without waits |
+| `a58e5881f5c` | tu: Enable SSBO emulation for Memories in Orbit and Uncharted 4 |
+| `0bcc50d880b` | tu: Emit GPU-patched vis stream packets into IB2s |
+| `9f257897587` | tu,freedreno: Move CS workgroup tile height to an ir3 helper |
+| `38c71656bed` | tu,freedreno: Speed up 3D image writes in CS by disabling Z-first |
+| `be1c90639d6` | tu,freedreno: Align compute workgroup tiles to UBWC macrotiles |
+| `cd5f847eca2` | freedreno/ir3: use disk_cache_get_function_identifier |
+| `c8135a28a45` | tu: Actually advertise VK_EXT_pipeline_robustness |
+| `c6032750c90` | ir3/a7xx: Add and handle QCTDD11168486_ep_ldc_k_sync quirk (adjusted) |
+| `905c83903d3` | ir3: only fuse imad24 if the imul24 is only used by iadd |
+| `35043582a93` | ir3: fuse umad24 |
+| `7a43431e65f` | tu: Enable generic clear on all A7XX |
+| `71b1ea63617` | ir3/cf: only fold when all uses convert to the same size |
+| `51310ddae8b` | ir3: Implement QCTDD07824087 quirk on a7xx gen1 |
+| `34ac5bb887d` | tu: Always use linear fragment shading rate attachments on a7xx gen1 |
+| `b3068ad7f04` | tu: Use SUBPASS_FENCE only on a7xx gen2+ |
+| `c0eb605afdf` | ir3/sched: order kills after bary.f's with DAG edges (adjusted) |
+| `7578f49e1fd` | ir3: allow (ei) in non-start blocks in uniform control flow |
+| `f657bc3863a` | tu: Lower optimalBufferCopy{Offset,RowPitch}Alignment |
+| `fed7931e682` | vulkan: Insert missing free() calls when some build stages fail |
+| `d1ceff6dccc` | ir3: Add missing icsel_eqz to lower_bit_size. |
+| `38c54aa8e5b` | vulkan/runtime: Fix missing init/cleanup for swapchain_name_mtx |
+| `7b1b1c65dbb` | vulkan/runtime: Move mutex inits after vk_device_memory_report_init failure point |
+| `f84b957e776` | vulkan/runtime: Check hash table creation in vk_meta_device_init |
+| `a1715ff7609` | tu: Skip dynamic descriptor copies on purely static binds |
+| `cc3586074d5` | tu/lrz: Disable LRZ write when FS reads input attachments |
+
+Left out: `dbb6d6d963c`, `d30ddc5d29a` and `4381ad6ffc6` need newer NIR compiler options,
+`9e285a37f99` needs a newer ir3 scheduler, and `c3e169feaed` only changes the msm DRM path.
+
 ## Tried and not used
 
 | Change | Result |

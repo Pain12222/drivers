@@ -2,12 +2,14 @@
 
 ## Install
 
-1. Download `turnip-26.3.2-fixed-v5.zip` from
+1. Download `turnip-26.3.2-next.zip` from
    [Releases](https://github.com/Pain12222/drivers/releases). Do not extract it.
 2. Copy it to the phone.
 3. In an app that supports custom drivers, open its GPU driver settings and import the ZIP.
    In Winlator builds that support it: container settings, Graphics Driver, import driver.
 4. Select the imported driver for one container or game.
+
+If a game misbehaves with `next`, use `fixed-v5` from the same page and report which game.
 
 This changes only that app. HyperOS system libraries are not touched. To go back,
 select the system driver again.

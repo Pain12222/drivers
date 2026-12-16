@@ -43,6 +43,26 @@ passes on `fixed-v5`.
 `stress.tess_mixed_levels` passed in that run but fails now and then. It failed in 2 of 10
 runs on unpatched Turnip.
 
+`next` passed 111 of 114 in one FauxVkTest check run.
+
+## Vulkan CTS
+
+Run with DriverLab 0.3.0 and vulkan-cts 1.4.7.1. These are selections, not a conformance run.
+
+| Selection | Driver | Passed | Failed | Crashed | Not supported |
+|---|---|---|---|---|---|
+| Rendering basics, 16,300 tests | `fixed` | 9967 | 0 | 0 | 6333 |
+| Rendering basics, 16,300 tests | `next` | 9967 | 0 | 0 | 6333 |
+| Dynamic state, fragment operations, geometry, memory, multiview, tessellation, UBO: 22,578 tests | `next` | 16452 | 0 | 1 | 6125 |
+
+The crash is `memory.device_memory_report.external_memory.import_and_unimport_android_hardware_buffer`.
+It also ends with SIGKILL on the system driver, `fixed` and WinNative.
+
+The `samplers_199` descriptor limit tests (fast linked library, monolithic compute, pipeline
+library) fail on `fixed` and pass on `next`.
+
+The `fixed` driver used in DriverLab was not identified by version.
+
 ## FauxVkTest benchmark
 
 Frames per second, from the typical frame time of three rounds.
@@ -58,10 +78,14 @@ Frames per second, from the typical frame time of three rounds.
 - About 118 fps and 89 fps are screen refresh pacing, not GPU speed.
 - N-body swings between about 55 and 90 fps on the same driver. Do not compare it.
 - The `fixed-v4` column was measured on a build with an identical library.
-- `fixed-v5` adds only the wide row copy change and has not been benchmarked.
+- `fixed-v5` adds only the wide row copy change.
+- `next` and `fixed-v5` run back to back gave the same result in every scene: HDR 30.2 to
+  30.4 fps, transparency 28.7 to 28.9 fps, subpasses and pipeline barriers 118 fps.
 
 ## Limits
 
+- `tunesmall` does not affect DXVK or VKD3D-Proton, so those games should not expect the
+  step from 27 to 30 fps measured in the HDR scene.
 - Only apps that load custom drivers can use the package. Normal Android games cannot.
 - The library is built for Android API 35.
 - Winlator variants that run a glibc userspace need a different build of Turnip.

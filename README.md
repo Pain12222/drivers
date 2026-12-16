@@ -6,6 +6,16 @@ emulators. No root needed. Not affiliated with or endorsed by the Mesa project.
 Download the driver from [Releases](https://github.com/Pain12222/drivers/releases).
 Only apps that load custom drivers can use it.
 
+## `next`, the latest release
+
+`next` is `fixed-v5` plus 48 commits from Mesa `main` (the `upstream` set) and two small
+changes (`polish`): the larger thread size now stops at 16 registers instead of 24, and
+buffer copies use 64-bit layer sizes. Five commits that need work not in 26.3.2 were left
+out. See [research/drivers.md](research/drivers.md).
+
+`tunesmall` has no effect on DXVK and VKD3D-Proton games, because Mesa always renders
+those in system memory.
+
 ## What `fixed-v5` changes
 
 Base: Mesa 26.3.2 (`959338a325`).
@@ -26,7 +36,7 @@ Full numbers are in [docs/compatibility.md](docs/compatibility.md).
 
 | Path | Contents |
 |---|---|
-| `config.env` | Pinned Mesa commit, NDK, Android API level, patch sets in `fixed` |
+| `config.env` | Pinned Mesa commit, NDK, Android API level, patch sets in `fixed` and `next` |
 | `requirements.txt` | Pinned Python build tools |
 | `patches/` | One folder per patch set |
 | `scripts/build.sh` | Fetch, patch, build, package |
@@ -45,7 +55,8 @@ It also runs on every push to `main` that changes the build files or patches.
 |---|---|
 | `turnip-26.3.2-baseline.zip` | Unpatched Mesa |
 | `turnip-26.3.2-fixed.zip` | Mesa with every patch set in `FIXED_PATCH_SETS` |
-| `details-baseline`, `details-fixed` | Build logs, checks, SHA-256, unstripped library |
+| `turnip-26.3.2-next.zip` | The `fixed` sets plus every set in `NEXT_PATCH_SETS` |
+| `details-baseline`, `details-fixed`, `details-next` | Build logs, checks, SHA-256, unstripped library |
 
 The same script runs on x86_64 Linux with `bison`, `flex`, `glslang-tools`, `ninja`,
 `pkg-config`, `unzip` and the packages in `requirements.txt`:
