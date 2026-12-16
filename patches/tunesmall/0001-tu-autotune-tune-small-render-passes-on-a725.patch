@@ -1,0 +1,20 @@
+tu/autotune: Tune small render passes on a725
+
+Passes with fewer than 5 draws were never tuned and used sysmem.  On a725
+letting the autotuner judge them takes the HDR scene of Vulkan-Samples from
+27 to 30 fps.  TU_AUTOTUNE_FLAGS still overrides.
+
+Generated-by: LLM
+---
+--- a/src/freedreno/vulkan/tu_autotune.cc
++++ b/src/freedreno/vulkan/tu_autotune.cc
+@@ -304,6 +304,9 @@
+       /* Parse the flags from the environment variable. */
+       const char *flags_env_str = os_get_option("TU_AUTOTUNE_FLAGS");
+       uint32_t mod_flags = 0;
++      /* Only tested on a725: without it, small fullscreen passes always use sysmem. */
++      if (!flags_env_str && (device->physical_device->dev_id.chip_id & 0xffffffff) == 0x07030002)
++         mod_flags = static_cast<uint32_t>(mod_flag::TUNE_SMALL);
+       if (flags_env_str) {
+          static const struct debug_control tu_at_flags_control[] = {
+             { "big_gmem", static_cast<uint32_t>(mod_flag::BIG_GMEM) },
