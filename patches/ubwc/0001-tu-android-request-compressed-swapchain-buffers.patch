@@ -1,0 +1,48 @@
+tu/android: Request compressed swapchain buffers
+
+Set the gralloc vendor usage bit 0x10000000 when the loader asks what usage
+to allocate with and no CPU access is needed.  The bit is the one used by
+WinNative-Emu/Drivers for the same purpose.
+
+Generated-by: LLM
+---
+--- a/src/vulkan/runtime/vk_physical_device.h
++++ b/src/vulkan/runtime/vk_physical_device.h
+@@ -117,6 +117,9 @@
+     * expensive for objects that aren't hit.
+     */
+    const struct vk_pipeline_cache_object_ops *const *pipeline_cache_import_ops;
++
++   /* Gralloc usage bit that asks for a compressed allocation, or 0. */
++   uint64_t ahb_vendor_usage;
+ };
+ 
+ VK_DEFINE_HANDLE_CASTS(vk_physical_device, base, VkPhysicalDevice,
+--- a/src/vulkan/runtime/vk_android.c
++++ b/src/vulkan/runtime/vk_android.c
+@@ -1339,8 +1339,13 @@
+ 
+    ahb_usage_props =
+       vk_find_struct(props->pNext, ANDROID_HARDWARE_BUFFER_USAGE_ANDROID);
+-   if (ahb_usage_props)
+-      ahb_usage_props->androidHardwareBufferUsage = ahb_usage;
++   if (ahb_usage_props) {
++      uint64_t alloc_usage = ahb_usage;
++      if (!(ahb_usage & (AHARDWAREBUFFER_USAGE_CPU_READ_MASK |
++                         AHARDWAREBUFFER_USAGE_CPU_WRITE_MASK)))
++         alloc_usage |= pdevice->ahb_vendor_usage;
++      ahb_usage_props->androidHardwareBufferUsage = alloc_usage;
++   }
+ 
+    return VK_SUCCESS;
+ }
+--- a/src/freedreno/vulkan/tu_device.cc
++++ b/src/freedreno/vulkan/tu_device.cc
+@@ -1879,6 +1879,7 @@
+    tu_get_properties(device, &device->vk.properties);
+ 
+    device->vk.supported_sync_types = device->sync_types;
++   device->vk.ahb_vendor_usage = 0x10000000ull;
+ 
+    device->queue_families[device->num_queue_families++] =
+       (struct tu_queue_family) {
