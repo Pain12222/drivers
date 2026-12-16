@@ -20,10 +20,18 @@ Part-of: <https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/46598>
 Adjusted by hand to apply to 26.3.2.
 ---
 diff --git a/src/freedreno/ir3/ir3_sched.c b/src/freedreno/ir3/ir3_sched.c
-index 3f7bb6fb5edfefaa7f30a0955d9c580f29a71ef8..35fdff11646933f248b4171daa68b65471065723 100644
+index 3f7bb6fb5edfefaa7f30a0955d9c580f29a71ef8..0e8ee1d519d6f23c8da62ef1014c9e572759c4f9 100644
 --- a/src/freedreno/ir3/ir3_sched.c
 +++ b/src/freedreno/ir3/ir3_sched.c
-@@ -88,6 +88,8 @@ struct ir3_sched_ctx {
+@@ -73,6 +73,7 @@
+ 
+ struct ir3_sched_ctx {
+    struct ir3_compiler *compiler;
++   struct ir3 *ir;
+    struct ir3_block *block; /* the current block */
+    struct dag *dag;
+ 
+@@ -88,6 +89,8 @@ struct ir3_sched_ctx {
     int remaining_kills;
     int remaining_tex;
  
@@ -32,7 +40,7 @@ index 3f7bb6fb5edfefaa7f30a0955d9c580f29a71ef8..35fdff11646933f248b4171daa68b654
     bool error;
  
     unsigned ip;
-@@ -151,6 +153,8 @@ struct ir3_sched_node {
+@@ -151,6 +154,8 @@ struct ir3_sched_node {
      * register pressure (or at least are neutral)
      */
     bool output;
@@ -41,7 +49,7 @@ index 3f7bb6fb5edfefaa7f30a0955d9c580f29a71ef8..35fdff11646933f248b4171daa68b654
  };
  
  #define foreach_sched_node(__n, __list)                                        \
-@@ -382,10 +386,6 @@ schedule(struct ir3_sched_ctx *ctx, struct ir3_instruction *instr)
+@@ -382,10 +387,6 @@ schedule(struct ir3_sched_ctx *ctx, struct ir3_instruction *instr)
  }
  
  struct ir3_sched_notes {
@@ -52,7 +60,7 @@ index 3f7bb6fb5edfefaa7f30a0955d9c580f29a71ef8..35fdff11646933f248b4171daa68b654
     /* there is at least one instruction that could be scheduled,
      * except for conflicting address register usage:
      */
-@@ -510,46 +510,6 @@ check_instr(struct ir3_sched_ctx *ctx, struct ir3_sched_notes *notes,
+@@ -510,46 +511,6 @@ check_instr(struct ir3_sched_ctx *ctx, struct ir3_sched_notes *notes,
        return false;
     }
  
@@ -99,7 +107,7 @@ index 3f7bb6fb5edfefaa7f30a0955d9c580f29a71ef8..35fdff11646933f248b4171daa68b654
     return true;
  }
  
-@@ -1139,6 +1099,72 @@ sched_dag_validate_cb(const struct dag_node *node, void *data)
+@@ -1139,6 +1100,72 @@ sched_dag_validate_cb(const struct dag_node *node, void *data)
  }
  #endif
  
@@ -172,7 +180,7 @@ index 3f7bb6fb5edfefaa7f30a0955d9c580f29a71ef8..35fdff11646933f248b4171daa68b654
  static void
  sched_dag_init(struct ir3_sched_ctx *ctx)
  {
-@@ -1154,6 +1180,8 @@ sched_dag_init(struct ir3_sched_ctx *ctx)
+@@ -1154,6 +1181,8 @@ sched_dag_init(struct ir3_sched_ctx *ctx)
     foreach_instr (instr, &ctx->unscheduled_list)
        sched_node_add_deps(ctx, instr);
  
@@ -181,3 +189,11 @@ index 3f7bb6fb5edfefaa7f30a0955d9c580f29a71ef8..35fdff11646933f248b4171daa68b654
     dag_traverse_bottom_up(ctx->dag, sched_dag_max_delay_cb, NULL);
  }
  
+@@ -1289,6 +1318,7 @@ ir3_sched(struct ir3 *ir)
+    struct ir3_sched_ctx *ctx = rzalloc(NULL, struct ir3_sched_ctx);
+ 
+    ctx->compiler = ir->compiler;
++   ctx->ir = ir;
+ 
+    foreach_block (block, &ir->block_list) {
+       foreach_instr (instr, &block->instr_list) {
