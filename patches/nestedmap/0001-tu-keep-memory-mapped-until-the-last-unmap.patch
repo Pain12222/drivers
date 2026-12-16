@@ -1,0 +1,43 @@
+tu: Keep memory mapped until the last unmap
+
+Mapping memory that is already mapped is invalid usage, but the Qualcomm
+driver accepts it and keeps the mapping until it has been unmapped as many
+times.  Turnip unmapped on the first call, so later CPU access faulted.
+
+Generated-by: LLM
+---
+--- a/src/freedreno/vulkan/tu_device.h
++++ b/src/freedreno/vulkan/tu_device.h
+@@ -527,6 +527,8 @@
+ 
+    uint32_t refcnt;
+ 
++   uint32_t map_count;
++
+    /* For lazy memory */
+    bool lazy;
+    bool lazy_initialized;
+--- a/src/freedreno/vulkan/tu_device.cc
++++ b/src/freedreno/vulkan/tu_device.cc
+@@ -3989,6 +3989,7 @@
+    if (result != VK_SUCCESS)
+       return result;
+ 
++   mem->map_count++;
+    *ppData = static_cast<char *>(mem->bo->map) + pMemoryMapInfo->offset;
+    return VK_SUCCESS;
+ }
+@@ -4001,6 +4002,13 @@
+ 
+    if (mem == NULL)
+       return VK_SUCCESS;
++
++   /* Some apps map twice and keep using the pointer after one unmap. */
++   if (mem->map_count > 1) {
++      mem->map_count--;
++      return VK_SUCCESS;
++   }
++   mem->map_count = 0;
+ 
+    return tu_bo_unmap(device, mem->bo, pMemoryUnmapInfo->flags & VK_MEMORY_UNMAP_RESERVE_BIT_EXT);
+ }
