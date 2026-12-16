@@ -5,6 +5,8 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 set -a
 source "$root/config.env"
 set +a
+export VARIANT="${VARIANT:-baseline}"
+DRIVER_ZIP="turnip-$MESA_VERSION-$VARIANT.zip"
 
 work="$root/work"
 out="$root/out"
@@ -30,6 +32,13 @@ test "$(cat "$work/mesa/VERSION")" = "$MESA_VERSION"
 grep -q "chip_id=$GPU_CHIP_ID" "$work/mesa/src/freedreno/common/freedreno_devices.py"
 SOURCE_DATE_EPOCH="$(git -C "$work/mesa" log -1 --format=%ct)"
 export SOURCE_DATE_EPOCH
+
+if [ "$VARIANT" != baseline ]; then
+    for patch in "$root/patches/$VARIANT"/*.patch; do
+        git -C "$work/mesa" apply --verbose "$patch"
+        sha256sum "$patch" | sed "s|$root/||" >> "$out/logs/patches.txt"
+    done
+fi
 
 cat > "$work/pkgconfig/zlib.pc" <<EOF
 Name: zlib

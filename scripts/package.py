@@ -9,14 +9,16 @@ LIBRARY = "libvulkan_freedreno.so"
 
 def main(library_path, zip_path):
     env = os.environ
+    version, variant = env["MESA_VERSION"], env["VARIANT"]
+    source = f"Mesa {version} ({env['MESA_COMMIT'][:10]})"
     meta = {
         "schemaVersion": 1,
-        "name": f"Turnip {env['MESA_VERSION']} baseline",
-        "description": f"Unmodified Mesa {env['MESA_VERSION']} ({env['MESA_COMMIT'][:10]})",
+        "name": f"Turnip {version} {variant}",
+        "description": f"Unmodified {source}" if variant == "baseline" else f"{source} plus {variant} patches",
         "author": "Mesa",
         "packageVersion": env["PACKAGE_VERSION"],
         "vendor": "Mesa",
-        "driverVersion": env["MESA_VERSION"],
+        "driverVersion": version,
         "minApi": int(env["ANDROID_API"]),
         "libraryName": LIBRARY,
     }
