@@ -2,7 +2,7 @@
 
 ## Install
 
-1. Download `turnip-26.3.2-fixed-v4.zip` from
+1. Download `turnip-26.3.2-fixed-v5.zip` from
    [Releases](https://github.com/Pain12222/drivers/releases). Do not extract it.
 2. Copy it to the phone.
 3. In an app that supports custom drivers, open its GPU driver settings and import the ZIP.

@@ -2,7 +2,7 @@
 
 Inspected 2026-12-16. "Not checked" means unknown.
 
-## This project: `fixed-v4`
+## This project: `fixed-v5`
 
 Base: Mesa 26.3.2 (`959338a325`), NDK r29, API 35, KGSL.
 
@@ -13,6 +13,7 @@ Base: Mesa 26.3.2 (`959338a325`), NDK r29, API 35, KGSL.
 | `nestedmap` | This repository | Memory mapping | `compat.nested_map` passes |
 | `wave128` | This repository | IR3 thread size, A7xx gen1 | HDR 21.4 to 27.5 fps |
 | `tunesmall` | This repository | GMEM/SYSMEM autotuner, chip `0x07030002` | HDR 27.3 to 30.4 fps |
+| `widerow` | This repository | Buffer and image copies | `core.copy_wide_row_length` passes |
 
 No patch changes the list of Vulkan extensions.
 
@@ -39,7 +40,6 @@ each before `wave128` and about 15 ms with `wave128` and `tunesmall`. The blur s
 3. Scalar predicates off for A7xx gen1.
 4. Mesa `8d91b02391e`, descriptor prefetch limit per GPU.
 5. KGSL maximum power constraint.
-6. Row-by-row buffer copies when the pitch exceeds the hardware field.
 
 ## WinNative Turnip 1.19-b
 

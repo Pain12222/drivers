@@ -27,15 +27,18 @@ Measured 2026-12-16.
 | System | 75 of 106 | 1 | 1.36 |
 | Turnip, unpatched | 106 or 107 of 114 | 10 | 1.38 |
 | `fixed-v4` | 110 of 114 | 1 | 1.38 |
+| `fixed-v5` | 111 of 114 | 1 | 1.38 |
 
 The system driver run used an older app version, so it has eight checks fewer.
 
-Not passing on `fixed-v4`:
+Not passing on `fixed-v5`:
 
 | Check | Result | Note |
 |---|---|---|
-| `core.copy_wide_row_length` | Fail | Row strides of about 4 MB; the system driver fails it too |
 | `atomic.int64_buffer`, `depth.bias_float`, `wsi.present_wait` | Unsupported | Feature not offered |
+
+`core.copy_wide_row_length` fails on `fixed-v4`, unpatched Turnip and the system driver, and
+passes on `fixed-v5`.
 
 `stress.tess_mixed_levels` passed in that run but fails now and then. It failed in 2 of 10
 runs on unpatched Turnip.
@@ -55,6 +58,7 @@ Frames per second, from the typical frame time of three rounds.
 - About 118 fps and 89 fps are screen refresh pacing, not GPU speed.
 - N-body swings between about 55 and 90 fps on the same driver. Do not compare it.
 - The `fixed-v4` column was measured on a build with an identical library.
+- `fixed-v5` adds only the wide row copy change and has not been benchmarked.
 
 ## Limits
 
@@ -64,3 +68,5 @@ Frames per second, from the typical frame time of three rounds.
 - Only the Adreno 725 has been tested.
 - `submit` can split a submission inside a suspended render pass when it has more than
   512 IBs. This has not been tested.
+- `widerow` also changes image-to-buffer copies with rows of 4 MiB or more. No check covers
+  that direction.

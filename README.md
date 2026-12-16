@@ -6,7 +6,7 @@ emulators. No root needed. Not affiliated with or endorsed by the Mesa project.
 Download the driver from [Releases](https://github.com/Pain12222/drivers/releases).
 Only apps that load custom drivers can use it.
 
-## What `fixed-v4` changes
+## What `fixed-v5` changes
 
 Base: Mesa 26.3.2 (`959338a325`).
 
@@ -17,6 +17,7 @@ Base: Mesa 26.3.2 (`959338a325`).
 | `nestedmap` | Keeps memory mapped until the last unmap | Fixes a crash after nested `vkMapMemory` |
 | `wave128` | Larger thread size for more fragment shaders | HDR scene 21 to 27.5 fps |
 | `tunesmall` | Autotuner also judges small render passes, A725 only | HDR scene 27 to 30 fps |
+| `widerow` | Copies buffer rows one at a time when the pitch does not fit | Fixes wrong data with rows of 2 MiB or more |
 
 Measured with one test app, FauxVkTest. No game or emulator has been tested yet.
 Full numbers are in [docs/compatibility.md](docs/compatibility.md).
