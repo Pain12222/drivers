@@ -1,0 +1,5 @@
+mako==1.4.3
+markupsafe==3.0.4
+meson==1.12.1
+packaging==26.4
+pyyaml==6.0.5
