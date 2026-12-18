@@ -9,7 +9,7 @@
    In Winlator builds that support it: container settings, Graphics Driver, import driver.
 4. Select the imported driver for one container or game.
 
-If a game misbehaves with `next`, use `fixed-v5` from the same page and report which game.
+If a game misbehaves with `next`, use `next-v1` or `fixed-v5` from the same page and report which game.
 
 This changes only that app. HyperOS system libraries are not touched. To go back,
 select the system driver again.

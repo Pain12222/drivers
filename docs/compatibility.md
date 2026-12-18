@@ -43,7 +43,8 @@ passes on `fixed-v5`.
 `stress.tess_mixed_levels` passed in that run but fails now and then. It failed in 2 of 10
 runs on unpatched Turnip.
 
-`next` passed 111 of 114 in one FauxVkTest check run.
+`next` passed 111 of 114 in one FauxVkTest check run. That run was before `noscalarpred`
+was added, and the checks have not been repeated since.
 
 ## Vulkan CTS
 
@@ -54,6 +55,8 @@ Run with DriverLab 0.3.0 and vulkan-cts 1.4.7.1. These are selections, not a con
 | Rendering basics, 16,300 tests | `fixed` | 9967 | 0 | 0 | 6333 |
 | Rendering basics, 16,300 tests | `next` | 9967 | 0 | 0 | 6333 |
 | Dynamic state, fragment operations, geometry, memory, multiview, tessellation, UBO: 22,578 tests | `next` | 16452 | 0 | 1 | 6125 |
+| Rendering basics, 16,300 tests | `next` with `noscalarpred` | 9967 | 0 | 0 | 6333 |
+| Compute, GLSL, GraphicsFuzz, clipping, conditional rendering, depth, descriptor indexing, dynamic state, fragment operations, geometry, image processing: 100,734 tests | `next` with `noscalarpred` | 25126 | 0 | 0 | 75608 |
 
 The crash is `memory.device_memory_report.external_memory.import_and_unimport_android_hardware_buffer`.
 It also ends with SIGKILL on the system driver, `fixed` and WinNative.
@@ -61,7 +64,25 @@ It also ends with SIGKILL on the system driver, `fixed` and WinNative.
 The `samplers_199` descriptor limit tests (fast linked library, monolithic compute, pipeline
 library) fail on `fixed` and pass on `next`.
 
-The `fixed` driver used in DriverLab was not identified by version.
+The `fixed` driver used in DriverLab was not identified by version. The 22,578 test run was
+before `noscalarpred`; the two runs after it used a build with an identical library.
+
+## DriverLab speed test
+
+Three rounds per scene, one driver against another in the same run.
+
+| Scene | `next` before `noscalarpred` | with `noscalarpred` | `next` with early preambles off |
+|---|---|---|---|
+| Compute maths | 34.6 fps | 49.3 fps | 34.6 fps |
+| Many triangles | 121 fps | 118 fps | 131 fps against 134 |
+
+Draw calls, shader setup and the picture check did not change. WinNative 1.19-b measured
+49.3 fps in compute maths in an earlier run and the system driver 79.8 fps. In many triangles
+WinNative was ahead of `next` by about 56% and the system driver by 83%; that gap is open.
+
+In one Switch emulator game, the overlay showed about 1.2 to 1.3 GB of RAM with
+`noscalarpred` and 1.5 to 2 GB without, with similar performance. This is one reading by hand
+and the cause is not known.
 
 ## FauxVkTest benchmark
 
