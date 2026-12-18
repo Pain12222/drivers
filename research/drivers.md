@@ -73,6 +73,10 @@ to 26.3.2.
 | `a1715ff7609` | tu: Skip dynamic descriptor copies on purely static binds |
 | `cc3586074d5` | tu/lrz: Disable LRZ write when FS reads input attachments |
 
+Also in `next`: `noscalarpred` sets `has_scalar_predicates = False` for A7xx gen1. WinNative does the
+same and reports glitches and compute hangs without it; on this phone it moved compute maths
+from 34.6 to 49.3 fps.
+
 Left out: `dbb6d6d963c`, `d30ddc5d29a` and `4381ad6ffc6` need newer NIR compiler options,
 `9e285a37f99` needs a newer ir3 scheduler, and `c3e169feaed` only changes the msm DRM path.
 
@@ -85,6 +89,7 @@ Left out: `dbb6d6d963c`, `d30ddc5d29a` and `4381ad6ffc6` need newer NIR compiler
 | `TU_DEBUG=sysmem` | No change in HDR |
 | `TU_DEBUG=gmem` | HDR 21.4 to 24.0 fps unpatched, 27.3 to 30.3 fps with `wave128`; not forced, to leave other render passes alone |
 | 6 texture fetches in flight instead of 8 | HDR GPU passes about 1 ms slower, two runs against one |
+| Early preamble off for A7xx gen1 | No change in compute maths or many triangles |
 
 ## HDR scene analysis
 
@@ -95,10 +100,8 @@ each before `wave128` and about 15 ms with `wave128` and `tunesmall`. The blur s
 ## Open ideas, untested
 
 1. Mesa MR 45752, A7xx gen1 fixes.
-2. Early preamble off for A7xx gen1.
-3. Scalar predicates off for A7xx gen1.
-4. Mesa `8d91b02391e`, descriptor prefetch limit per GPU.
-5. KGSL maximum power constraint.
+2. Many triangles is about 56% behind WinNative 1.19-b; the cause is unknown.
+3. KGSL maximum power constraint.
 
 ## WinNative Turnip 1.19-b
 

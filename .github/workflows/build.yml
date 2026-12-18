@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [try-noearlypreamble]
+        variant: [try-lightsmall]
     env:
       VARIANT: ${{ matrix.variant }}
     steps:

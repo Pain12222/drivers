@@ -8,9 +8,10 @@ Only apps that load custom drivers can use it.
 
 ## `next`, the latest release
 
-`next` is `fixed-v5` plus 48 commits from Mesa `main` (the `upstream` set) and two small
-changes (`polish`): the larger thread size now stops at 16 registers instead of 24, and
-buffer copies use 64-bit layer sizes. Five commits that need work not in 26.3.2 were left
+`next` is `fixed-v5` plus 48 commits from Mesa `main` (the `upstream` set) and three small
+changes: `polish` (the larger thread size now stops at 16 registers instead of 24, and
+buffer copies use 64-bit layer sizes) and `noscalarpred` (scalar predicates off for A7xx
+gen1, compute maths 34.6 to 49.3 fps). Five commits that need work not in 26.3.2 were left
 out. See [research/drivers.md](research/drivers.md).
 
 `tunesmall` has no effect on DXVK and VKD3D-Proton games, because Mesa always renders
