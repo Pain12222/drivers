@@ -1,0 +1,48 @@
+ir3: Do not prefetch descriptors outside of FS on a7xx
+
+From Mesa MR 45752 by Danylo Piliaiev. Adjusted to apply on 26.3.2.
+
+Generated-by: LLM
+---
+diff --git a/src/freedreno/common/freedreno_dev_info.h b/src/freedreno/common/freedreno_dev_info.h
+index 9dad80f770e..5e54a705140 100644
+--- a/src/freedreno/common/freedreno_dev_info.h
++++ b/src/freedreno/common/freedreno_dev_info.h
+@@ -530,6 +530,12 @@ struct fd_dev_info {
+        */
+       bool has_fsr_attachment_tile_mode;
+ 
++      /* On a7xx gen1 a dummy prefetch sam in a non-fragment shader preamble
++       * may cause GPU faults. The blob doesn't emit any descriptor prefetches
++       * outside of FS.
++       */
++      bool non_fs_descriptor_prefetch_quirk;
++
+       /* Whether SUBPASS_FENCE can be used as a lighter-weight GMEM-only
+        * UCHE invalidate and slice-local wait for by-region barriers.
+        */
+diff --git a/src/freedreno/common/freedreno_devices.py b/src/freedreno/common/freedreno_devices.py
+index 81f78c57a41..7f231018475 100644
+--- a/src/freedreno/common/freedreno_devices.py
++++ b/src/freedreno/common/freedreno_devices.py
+@@ -869,6 +869,7 @@ a7xx_gen1 = GPUProps(
+         max_desc_prefetches_binning_vs = 16,
+         enable_tp_ubwc_flag_hint = True,
+         reading_shading_rate_requires_smask_quirk = True,
++        non_fs_descriptor_prefetch_quirk = True,
+         QCTDD07824087 = True,
+         QCTDD08049535 = True,
+         QCTDD08407086 = True,
+diff --git a/src/freedreno/ir3/ir3_nir.c b/src/freedreno/ir3/ir3_nir.c
+index d9f037e2238..5abe8c1ca12 100644
+--- a/src/freedreno/ir3/ir3_nir.c
++++ b/src/freedreno/ir3/ir3_nir.c
+@@ -1666,6 +1666,8 @@ ir3_nir_lower_variant(struct ir3_shader_variant *so,
+    progress |= OPT(s, ir3_nir_lower_ubo_loads, so);
+ 
+    if (so->compiler->gen >= 7 &&
++       (s->info.stage == MESA_SHADER_FRAGMENT ||
++        !so->compiler->info->props.non_fs_descriptor_prefetch_quirk) &&
+        !(ir3_shader_debug & (IR3_DBG_NOPREAMBLE | IR3_DBG_NODESCPREFETCH)))
+       progress |= OPT(s, ir3_nir_opt_prefetch_descriptors, so);
+ 
