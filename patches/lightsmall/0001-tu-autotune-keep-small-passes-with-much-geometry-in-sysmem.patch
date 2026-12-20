@@ -1,0 +1,55 @@
+tu/autotune: Keep small passes with much geometry in sysmem
+
+Tune-small judged a one draw pass of a million triangles as gmem, where binning
+shades every vertex twice (113 against 198 fps in DriverLab). Passes with more than
+4096 vertices, or indirect draws, are ignored again. Instance counts are not counted.
+
+Generated-by: LLM
+---
+diff --git a/src/freedreno/vulkan/tu_autotune.cc b/src/freedreno/vulkan/tu_autotune.cc
+index 6b2b98aa41e..4fd9126600f 100644
+--- a/src/freedreno/vulkan/tu_autotune.cc
++++ b/src/freedreno/vulkan/tu_autotune.cc
+@@ -1863,7 +1863,9 @@ tu_autotune::get_optimal_mode(struct tu_cmd_buffer *cmd_buffer, rp_ctx_t *rp_ctx
+     *
+     * Note: If we detect a small RP to be latency sensitive, we enable the autotuner for it anyway.
+     */
+-   bool ignore_small_rp = !config.test(mod_flag::TUNE_SMALL) && rp_state->drawcall_count < 5 &&
++   /* Binning shades every vertex twice, so small passes with much geometry stay in sysmem. */
++   bool ignore_small_rp = (!config.test(mod_flag::TUNE_SMALL) || rp_state->vertex_count > 4096) &&
++                          rp_state->drawcall_count < 5 &&
+                           (!latency_info || !latency_info->seen_latency_spike);
+ 
+    if (!enabled)
+diff --git a/src/freedreno/vulkan/tu_cmd_buffer.cc b/src/freedreno/vulkan/tu_cmd_buffer.cc
+index 3139d81463f..f8ac8064b3d 100644
+--- a/src/freedreno/vulkan/tu_cmd_buffer.cc
++++ b/src/freedreno/vulkan/tu_cmd_buffer.cc
+@@ -6375,6 +6375,7 @@ tu_render_pass_state_merge(struct tu_cmd_buffer *cmd, const struct tu_render_pas
+    dst->read_only_input_attachments |= src->read_only_input_attachments;
+    dst->input_attachment_read_barrier |= src->input_attachment_read_barrier;
+ 
++   dst->vertex_count += src->vertex_count;
+    dst->drawcall_bandwidth_per_sample_sum +=
+       src->drawcall_bandwidth_per_sample_sum;
+    if (!dst->lrz_disable_reason && src->lrz_disable_reason) {
+@@ -8704,6 +8705,7 @@ tu6_draw_common(struct tu_cmd_buffer *cmd,
+ 
+    /* Fill draw stats for autotuner */
+    rp->drawcall_count++;
++   rp->vertex_count += draw_count ? draw_count : UINT32_MAX;
+ 
+    rp->drawcall_bandwidth_per_sample_sum +=
+       cmd->state.bandwidth.color_bandwidth_per_sample;
+diff --git a/src/freedreno/vulkan/tu_cmd_buffer.h b/src/freedreno/vulkan/tu_cmd_buffer.h
+index 0387b82cf6f..763263dceac 100644
+--- a/src/freedreno/vulkan/tu_cmd_buffer.h
++++ b/src/freedreno/vulkan/tu_cmd_buffer.h
+@@ -359,6 +359,7 @@ struct tu_render_pass_state
+    bool read_only_input_attachments;
+ 
+    uint32_t drawcall_count;
++   uint64_t vertex_count;
+ 
+    /* A calculated "draw cost" value for renderpass, which tries to
+     * estimate the bandwidth-per-sample of all the draws according
