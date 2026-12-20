@@ -77,6 +77,9 @@ Also in `next`: `noscalarpred` sets `has_scalar_predicates = False` for A7xx gen
 same and reports glitches and compute hangs without it; on this phone it moved compute maths
 from 34.6 to 49.3 fps.
 
+Also in `next`: `lightsmall` counts the vertices of each render pass and, together with `tunesmall`, only
+lets the autotuner judge small passes of 4096 vertices or fewer. Instances are not counted.
+
 Left out: `dbb6d6d963c`, `d30ddc5d29a` and `4381ad6ffc6` need newer NIR compiler options,
 `9e285a37f99` needs a newer ir3 scheduler, and `c3e169feaed` only changes the msm DRM path.
 
@@ -100,7 +103,7 @@ each before `wave128` and about 15 ms with `wave128` and `tunesmall`. The blur s
 ## Open ideas, untested
 
 1. Mesa MR 45752, A7xx gen1 fixes.
-2. Many triangles is about 56% behind WinNative 1.19-b; the cause is unknown.
+2. Count instances in `lightsmall`.
 3. KGSL maximum power constraint.
 
 ## WinNative Turnip 1.19-b
